@@ -1,0 +1,44 @@
+{
+  "name": "dsh-pod",
+  "version": "0.1.0",
+  "description": "A local, mixed-agent swarm and live war room for DeepSeek Harness",
+  "type": "module",
+  "license": "MIT",
+  "repository": "github:Ethanzhou09/dsh-pod",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "main": "./src/plugin.js",
+  "exports": {
+    ".": "./src/plugin.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "dsh-pod": "./bin/pod.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "files": [
+    "src",
+    "bin",
+    "cordis.patch.yml",
+    "README.zh-CN.md",
+    "docs"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "bench": "node scripts/bench.js",
+    "demo": "node bin/pod.js demo"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "swarm",
+    "acp",
+    "multi-agent"
+  ]
+}

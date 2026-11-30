@@ -1,0 +1,296 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T16:08:35Z",
+  "title": "DSH Pod design system",
+  "extensions": {
+    "colorMeta": {
+      "bg": {
+        "role": "neutral",
+        "displayName": "Deep-sea canvas",
+        "canonical": "#0b1823",
+        "tonalRamp": [
+          "oklch(15% 0.0288 245.4)",
+          "oklch(26% 0.0288 245.4)",
+          "oklch(38% 0.0288 245.4)",
+          "oklch(49% 0.0288 245.4)",
+          "oklch(61% 0.0288 245.4)",
+          "oklch(72% 0.0288 245.4)",
+          "oklch(84% 0.0288 245.4)",
+          "oklch(95% 0.0288 245.4)"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel navy",
+        "canonical": "#10212d",
+        "tonalRamp": [
+          "oklch(15% 0.0325 240.7)",
+          "oklch(26% 0.0325 240.7)",
+          "oklch(38% 0.0325 240.7)",
+          "oklch(49% 0.0325 240.7)",
+          "oklch(61% 0.0325 240.7)",
+          "oklch(72% 0.0325 240.7)",
+          "oklch(84% 0.0325 240.7)",
+          "oklch(95% 0.0325 240.7)"
+        ]
+      },
+      "deep": {
+        "role": "neutral",
+        "displayName": "Workspace navy",
+        "canonical": "#0c1c28",
+        "tonalRamp": [
+          "oklch(15% 0.0322 242.6)",
+          "oklch(26% 0.0322 242.6)",
+          "oklch(38% 0.0322 242.6)",
+          "oklch(49% 0.0322 242.6)",
+          "oklch(61% 0.0322 242.6)",
+          "oklch(72% 0.0322 242.6)",
+          "oklch(84% 0.0322 242.6)",
+          "oklch(95% 0.0322 242.6)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Slate divider",
+        "canonical": "#2a404e",
+        "tonalRamp": [
+          "oklch(15% 0.0368 237.1)",
+          "oklch(26% 0.0368 237.1)",
+          "oklch(38% 0.0368 237.1)",
+          "oklch(49% 0.0368 237.1)",
+          "oklch(61% 0.0368 237.1)",
+          "oklch(72% 0.0368 237.1)",
+          "oklch(84% 0.0368 237.1)",
+          "oklch(95% 0.0368 237.1)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ice white",
+        "canonical": "#eef6f7",
+        "tonalRamp": [
+          "oklch(15% 0.0086 205.9)",
+          "oklch(26% 0.0086 205.9)",
+          "oklch(38% 0.0086 205.9)",
+          "oklch(49% 0.0086 205.9)",
+          "oklch(61% 0.0086 205.9)",
+          "oklch(72% 0.0086 205.9)",
+          "oklch(84% 0.0086 205.9)",
+          "oklch(95% 0.0086 205.9)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted slate",
+        "canonical": "#a1b4be",
+        "tonalRamp": [
+          "oklch(15% 0.0255 230.6)",
+          "oklch(26% 0.0255 230.6)",
+          "oklch(38% 0.0255 230.6)",
+          "oklch(49% 0.0255 230.6)",
+          "oklch(61% 0.0255 230.6)",
+          "oklch(72% 0.0255 230.6)",
+          "oklch(84% 0.0255 230.6)",
+          "oklch(95% 0.0255 230.6)"
+        ]
+      },
+      "dim": {
+        "role": "neutral",
+        "displayName": "Dim slate",
+        "canonical": "#91a7b4",
+        "tonalRamp": [
+          "oklch(15% 0.0311 233.8)",
+          "oklch(26% 0.0311 233.8)",
+          "oklch(38% 0.0311 233.8)",
+          "oklch(49% 0.0311 233.8)",
+          "oklch(61% 0.0311 233.8)",
+          "oklch(72% 0.0311 233.8)",
+          "oklch(84% 0.0311 233.8)",
+          "oklch(95% 0.0311 233.8)"
+        ]
+      },
+      "mint": {
+        "role": "primary",
+        "displayName": "Mint",
+        "canonical": "#a6efce",
+        "tonalRamp": [
+          "oklch(15% 0.0859 164.7)",
+          "oklch(26% 0.0859 164.7)",
+          "oklch(38% 0.0859 164.7)",
+          "oklch(49% 0.0859 164.7)",
+          "oklch(61% 0.0859 164.7)",
+          "oklch(72% 0.0859 164.7)",
+          "oklch(84% 0.0859 164.7)",
+          "oklch(95% 0.0859 164.7)"
+        ]
+      },
+      "sky": {
+        "role": "secondary",
+        "displayName": "Sky blue",
+        "canonical": "#8ac9f3",
+        "tonalRamp": [
+          "oklch(15% 0.0877 238.5)",
+          "oklch(26% 0.0877 238.5)",
+          "oklch(38% 0.0877 238.5)",
+          "oklch(49% 0.0877 238.5)",
+          "oklch(61% 0.0877 238.5)",
+          "oklch(72% 0.0877 238.5)",
+          "oklch(84% 0.0877 238.5)",
+          "oklch(95% 0.0877 238.5)"
+        ]
+      },
+      "amber": {
+        "role": "tertiary",
+        "displayName": "Amber",
+        "canonical": "#f2ce8c",
+        "tonalRamp": [
+          "oklch(15% 0.0929 82.1)",
+          "oklch(26% 0.0929 82.1)",
+          "oklch(38% 0.0929 82.1)",
+          "oklch(49% 0.0929 82.1)",
+          "oklch(61% 0.0929 82.1)",
+          "oklch(72% 0.0929 82.1)",
+          "oklch(84% 0.0929 82.1)",
+          "oklch(95% 0.0929 82.1)"
+        ]
+      },
+      "lilac": {
+        "role": "secondary",
+        "displayName": "Lilac",
+        "canonical": "#c3b5f2",
+        "tonalRamp": [
+          "oklch(15% 0.0862 294.9)",
+          "oklch(26% 0.0862 294.9)",
+          "oklch(38% 0.0862 294.9)",
+          "oklch(49% 0.0862 294.9)",
+          "oklch(61% 0.0862 294.9)",
+          "oklch(72% 0.0862 294.9)",
+          "oklch(84% 0.0862 294.9)",
+          "oklch(95% 0.0862 294.9)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Mission",
+        "purpose": "Mission heading."
+      },
+      "title": {
+        "displayName": "Pane title",
+        "purpose": "Section headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Base interface copy."
+      },
+      "message": {
+        "displayName": "Message",
+        "purpose": "Multiline message text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Metadata and control labels."
+      }
+    },
+    "shadows": [],
+    "motion": [],
+    "breakpoints": [
+      {
+        "name": "Single column (max)",
+        "value": "700px"
+      },
+      {
+        "name": "Two columns (max)",
+        "value": "1100px"
+      },
+      {
+        "name": "Fixed rails (min)",
+        "value": "1650px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Send",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary action for board posts and direct messages.",
+      "html": "<button class=\"ds-send\" type=\"button\">Send</button>",
+      "css": ".ds-send{font-family:'DM Sans',system-ui,sans-serif;border:1px solid var(--line, #2a404e);border-radius:6px;padding:6px 12px;cursor:pointer;font-size:15px;line-height:1.5;background:var(--mint, #a6efce);border-color:var(--mint, #a6efce);color:#0d2a26;font-weight:650} .ds-send:hover{background:#c7f7e1;color:#09251d;border-color:#587887} .ds-send:focus-visible{outline:2px solid var(--mint, #a6efce);outline-offset:3px} .ds-send:disabled{opacity:.55;cursor:default}"
+    },
+    {
+      "name": "Secondary action",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Outlined control for secondary actions.",
+      "html": "<button class=\"ds-secondary\" type=\"button\">Live</button>",
+      "css": ".ds-secondary{font-family:'DM Sans',system-ui,sans-serif;border:1px solid var(--line, #2a404e);border-radius:6px;padding:6px 12px;cursor:pointer;font-size:15px;line-height:1.5;background:var(--deep, #0c1c28);color:var(--ink, #eef6f7)} .ds-secondary:hover{background:#1c3442;border-color:#587887} .ds-secondary:focus-visible{outline:2px solid var(--mint, #a6efce);outline-offset:3px} .ds-secondary:disabled{opacity:.55;cursor:default}"
+    },
+    {
+      "name": "Member search",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Search the roster by name or agent.",
+      "html": "<input class=\"ds-search\" aria-label=\"Find a member\" type=\"search\" placeholder=\"Find a member\">",
+      "css": ".ds-search{font-family:'DM Sans',system-ui,sans-serif;font-size:13px;line-height:1.5;background:var(--deep, #0c1c28);color:var(--ink, #eef6f7);border:1px solid var(--line, #2a404e);border-radius:6px;padding:7px 10px;caret-color:var(--mint, #a6efce)} .ds-search::placeholder{color:var(--dim, #91a7b4)} .ds-search:focus-visible{outline:2px solid var(--mint, #a6efce);outline-offset:3px}"
+    },
+    {
+      "name": "War room views",
+      "kind": "nav",
+      "refersTo": "nav-current",
+      "description": "The mint underline follows the selected view.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"War room views\"><button type=\"button\" aria-current=\"page\">Message board</button><button type=\"button\">Handoff graph</button><button type=\"button\">Members</button></nav>",
+      "css": ".ds-nav{display:flex;align-items:stretch;gap:22px;height:57px;padding:0 20px;background:var(--deep, #0c1c28);border-bottom:1px solid var(--line, #2a404e)} .ds-nav button{font-family:'DM Sans',system-ui,sans-serif;font-size:14px;cursor:pointer;border:0;border-radius:0;padding:0 0 1px;background:transparent;color:var(--muted, #a1b4be)} .ds-nav button[aria-current]{border-bottom:2px solid var(--mint, #a6efce);padding-bottom:0;color:var(--mint, #a6efce)} .ds-nav button:hover{color:var(--ink, #eef6f7)} .ds-nav button:focus-visible{outline:2px solid var(--mint, #a6efce);outline-offset:3px}"
+    },
+    {
+      "name": "Mission status",
+      "kind": "chip",
+      "refersTo": "mission-status",
+      "description": "A short state label beside the mission title.",
+      "html": "<span class=\"ds-status\">In session</span>",
+      "css": ".ds-status{font-family:'DM Sans',system-ui,sans-serif;font-size:12px;line-height:1.5;display:inline-flex;align-items:center;white-space:nowrap;border:1px solid #365849;border-radius:20px;padding:4px 10px;color:var(--mint, #a6efce);background:#152d2b} .ds-status::before{content:\"\";width:7px;height:7px;margin-right:7px;border-radius:50%;background:currentColor}"
+    },
+    {
+      "name": "Member row",
+      "kind": "button",
+      "refersTo": "member-row",
+      "description": "Role, identity, and activity at a glance.",
+      "html": "<button type=\"button\" class=\"ds-member\"><span class=\"ds-avatar\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m8 7-5 5 5 5m8-10 5 5-5 5m-3-12-2 14\"/></svg></span><span class=\"ds-member-info\"><strong>indexer</strong><small>pi · Working</small></span><span class=\"ds-dot\" aria-hidden=\"true\"></span></button>",
+      "css": ".ds-member{font-family:'DM Sans',system-ui,sans-serif;width:100%;display:flex;align-items:center;gap:9px;text-align:left;padding:9px 3px;border:0;border-radius:6px;cursor:pointer;background:var(--panel, #10212d);color:var(--ink, #eef6f7)} .ds-member-info{min-width:0;flex:1} .ds-member strong,.ds-member small{display:block;overflow:hidden;text-overflow:ellipsis} .ds-member strong{font-size:14px;font-weight:570} .ds-member small{font-size:12px;color:var(--muted, #a1b4be)} .ds-dot{width:7px;height:7px;border-radius:50%;background:var(--mint, #a6efce)} .ds-member:hover{background:#1c3442} .ds-member:focus-visible{outline:2px solid var(--mint, #a6efce);outline-offset:3px} .ds-avatar{width:30px;height:30px;flex:0 0 30px;display:grid;place-items:center;border-radius:8px;background:#23384a;color:var(--sky, #8ac9f3)} .ds-avatar svg{width:19px;height:19px}"
+    },
+    {
+      "name": "Addressed post",
+      "kind": "custom",
+      "refersTo": "board-post",
+      "description": "The sender, recipient, sequence, and time accompany a message.",
+      "html": "<article class=\"ds-post\"><span class=\"ds-avatar\" aria-hidden=\"true\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m8 7-5 5 5 5m8-10 5 5-5 5m-3-12-2 14\"/></svg></span><div><header><strong>indexer</strong><span>→ verifier</span><time> #8 · 00:00</time></header><p>Applied the stable tie-breaker. Ready for review.</p></div></article>",
+      "css": ".ds-post{font-family:'DM Sans',system-ui,sans-serif;display:grid;grid-template-columns:30px minmax(0,1fr);gap:11px;padding:16px 0;background:var(--deep, #0c1c28);color:var(--ink, #eef6f7);border-bottom:1px solid #223744} .ds-post header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;font-size:13px} .ds-post strong{font-weight:650} .ds-post header span{color:var(--muted, #a1b4be)} .ds-post time{margin-left:auto;font-size:11px;color:var(--dim, #91a7b4);font-variant-numeric:tabular-nums} .ds-post p{font-size:14px;line-height:1.55;color:#d4e2e8;margin:5px 0 0;overflow-wrap:anywhere} .ds-avatar{width:30px;height:30px;flex:0 0 30px;display:grid;place-items:center;border-radius:8px;background:#23384a;color:var(--sky, #8ac9f3)} .ds-avatar svg{width:19px;height:19px}"
+    },
+    {
+      "name": "Blocker notice",
+      "kind": "card",
+      "refersTo": "blocker",
+      "description": "Shows the member whose work needs operator attention.",
+      "html": "<div class=\"ds-blocker\"><strong>Needs attention</strong><button type=\"button\">indexer · Needs approval</button></div>",
+      "css": ".ds-blocker{font-family:'DM Sans',system-ui,sans-serif;font-size:15px;line-height:1.5;background:#302c24;color:var(--amber, #f2ce8c);border:1px solid #806845;border-radius:8px;padding:10px 14px} .ds-blocker button{font-family:'DM Sans',system-ui,sans-serif;border:1px solid var(--line, #2a404e);border-radius:6px;padding:6px 12px;cursor:pointer;font-size:15px;line-height:1.5;margin:3px 0 3px 12px;background:var(--deep, #0c1c28);color:var(--amber, #f2ce8c)} .ds-blocker button:hover{background:#1c3442;border-color:#587887} .ds-blocker button:focus-visible{outline:2px solid var(--mint, #a6efce);outline-offset:3px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Deep-sea blue operator console",
+    "overview": "One mission fills the workbench. An operator can read a member’s state in the roster, follow an addressed message across the board, and open the member who needs attention. The broad center column gives the conversation the most room.",
+    "keyCharacteristics": [
+      "Member roles have recognizable icons and consistent colors.",
+      "Message rows show who spoke, who received the post, and when it arrived.",
+      "A blocker appears above the workbench with a direct route to the affected member or monitor post."
+    ],
+    "rules": [],
+    "dos": [
+      "Do keep role colors consistent across the roster, board, and graph.",
+      "Do keep the sender, recipients, and timestamp visible alongside each addressed post."
+    ],
+    "donts": [
+      "Don't communicate an approval or pause through color alone.",
+      "Don't hide the member directory or handoff graph when their desktop rails collapse."
+    ]
+  }
+}

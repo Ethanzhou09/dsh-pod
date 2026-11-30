@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>War room · DSH Pod</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header class="mast">
+      <div class="brand">
+        <img width="32" height="32" src="/mark.svg" alt="" /><strong>DSH Pod</strong
+        ><span class="slash">/</span><span>War room</span>
+      </div>
+      <span id="connection" role="status">Connecting…</span>
+    </header>
+    <main>
+      <section class="mission">
+        <div class="mission-copy">
+          <h1 id="mission">Opening war room…</h1>
+          <div id="meta" class="meta"></div>
+        </div>
+        <div id="run-state"></div>
+      </section>
+      <div id="blockers" hidden></div>
+      <details id="mobile-outcome" hidden>
+        <summary>Mission outcome</summary>
+        <p></p>
+      </details>
+      <div class="workbench">
+        <aside class="roster">
+          <div class="section-head">
+            <h2>Pod members</h2>
+            <span id="member-count"></span>
+          </div>
+          <input id="member-search" aria-label="Find a member" type="search" placeholder="Find a member" />
+          <div id="members"></div>
+        </aside>
+        <section class="workspace">
+          <nav aria-label="War room views">
+            <button data-view="board" aria-current="page">Message board</button
+            ><button data-view="graph">Handoff graph</button><button data-view="members">Members</button>
+          </nav>
+          <div id="approvals"></div>
+          <div id="board-view">
+            <div class="toolbar">
+              <input type="search" id="search" aria-label="Search posts" placeholder="Search posts" /><select
+                id="filter"
+                aria-label="Filter by member"
+              >
+                <option value="">All members</option></select
+              ><button id="follow" aria-pressed="true">Follow</button>
+            </div>
+            <div id="feed" class="feed" tabindex="0" aria-label="Shared posts"></div>
+            <form id="composer">
+              <label for="message" id="compose-label">Post to the board</label>
+              <div class="compose-row">
+                <textarea
+                  id="message"
+                  rows="1"
+                  maxlength="64000"
+                  placeholder="Message the coordinator, or @mention a member…"
+                  required
+                ></textarea
+                ><button class="primary">Send</button>
+              </div>
+            </form>
+          </div>
+          <div id="graph-view" hidden>
+            <div class="pane-heading">
+              <h2>Handoff graph</h2>
+              <span id="graph-count"></span>
+            </div>
+            <div id="graph-full" class="graph-full"></div>
+            <div class="playback">
+              <button id="play">Play</button
+              ><input id="replay" type="range" min="0" value="0" aria-label="Replay through post" /><button
+                id="live"
+              >
+                Live
+              </button>
+            </div>
+            <p id="replay-post"></p>
+          </div>
+          <div id="members-view" hidden>
+            <div class="pane-heading"><h2>Member directory</h2></div>
+            <input
+              type="search"
+              id="directory-search"
+              aria-label="Search directory"
+              placeholder="Find a member"
+            />
+            <div id="directory"></div>
+          </div>
+          <div id="notice" role="status"></div>
+        </section>
+        <aside class="telemetry">
+          <div class="section-head">
+            <h2>Handoffs</h2>
+            <button id="open-graph" aria-label="Expand handoff graph">Expand</button>
+          </div>
+          <div id="graph-mini"></div>
+          <div class="summary" id="summary"></div>
+          <div id="latest"></div>
+        </aside>
+      </div>
+    </main>
+    <dialog id="detail">
+      <div class="dialog-heading">
+        <h2 id="detail-title"></h2>
+        <button id="close-detail" aria-label="Close details">Close</button>
+      </div>
+      <div id="detail-body"></div>
+      <form id="direct">
+        <label for="private-text">Direct message</label>
+        <div class="compose-row">
+          <textarea id="private-text" rows="2" required maxlength="64000"></textarea
+          ><button class="primary">Send</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

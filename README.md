@@ -1,0 +1,119 @@
+# DSH Pod
+
+[简体中文](README.zh-CN.md) · [MIT license](LICENSE)
+
+Run DeepSeek Harness, Pi and Antigravity CLI in one local team. Start a mission with `/pod`, follow the handoffs on a shared board, and open any member to inspect its brief, runtime, conversation and blockers.
+
+![DSH Pod war room with a roster, addressed posts, a handoff graph and the verified outcome of an offline example](docs/images/war-room.png)
+
+## Start in DeepSeek Harness
+
+Use a working Harness Web profile, pnpm on your PATH, and a Node.js version supported by your Harness release. Standalone Pod requires Node.js 22.13 or newer. For a live mission, sign in to the agent runtimes you want to use. The built-in demo works offline.
+
+```sh
+dsh plugin --profile web add github:Ethanzhou09/dsh-pod
+dsh web
+```
+
+Open a conversation in your project workspace. Enter `/pod demo` and open the war-room address in the command result. The example plays a complete defect, fix and verification exchange using scripted agents. For real work, enter a mission:
+
+```text
+/pod Use Pi to check the date parser and agy to check the currency formatter. Give each its own tests. Have a verifier run both suites and report the result.
+```
+
+| In the conversation | What it does |
+| --- | --- |
+| `/pod <mission>` | Starts work. While a pod is active, another instruction goes to its coordinator. |
+| `/pod solo <task>` | Starts one member with the original prompt and skips planning and review. |
+| `/pod board` | Returns the current mission’s board link. |
+| `/pod status` | Shows members, runtimes, failures, post count and the final result when available. |
+| `/pod tell @verifier <message>` | Delivers a private operator message to that member. |
+| `/pod stop` | Stops the mission, cancels outstanding requests and closes worker processes. |
+
+## Follow the work
+
+The coordinator can answer a small read-only question in one turn. For team work it creates named workers with public briefs, chooses their runtimes and assigns ownership. Posts addressed to a member, a named group or `@all` wake the recipients. Each member handles one turn at a time. The default concurrency is four.
+
+The verifier can return a concrete defect to its author. A new worker report or assignment invalidates an earlier sign-off. A team mission finishes after verification, with the result on the board. A local monitor calls attention to an unfinished idle team. Idle members make zero scheduling-driven model requests. A failed turn pauses until a member is addressed or its runtime changes.
+
+- **Board.** Read full posts, search text, filter by sender or recipient, toggle follow and see unread posts relative to a member’s last turn. Post publicly, open a member to send a private message, or answer a pending question or tool request.
+- **Members.** Inspect current activity, model, brief, turn history and runtime errors. Change a waiting member’s model or runtime, create numbered groups through the coordinator, fork a member’s public working context or retire a worker.
+- **Graph.** Directed edges show handoffs. Edge width grows with the post count. Step the timeline, play an exchange, or jump back to live. Select a node to inspect the member.
+
+![Handoff graph paused at a verifier’s request for a correction, with a post replay slider](docs/images/graph.png)
+
+Workers normally share the session workspace. Ask for isolated Git working copies when edits overlap. Each starts at committed HEAD. Ask an integration worker to land the commits in the main workspace before final verification. Retiring a member preserves its working copy and uncommitted work.
+
+## Local agents
+
+| Runtime | Transport | Conversation and operator input |
+| --- | --- | --- |
+| DeepSeek Harness | `dsh acp` | Persistent ACP session, advertised models and native permission choices. DSH members can inherit the launching conversation’s selected model when available in the ACP profile. |
+| Antigravity CLI | `agy acp` | Persistent ACP session, model selection and native permission choices. |
+| Pi | `pi --mode rpc --no-session` | Persistent in-memory session. Pod waits for Pi to settle and forwards extension confirmations, selections and text questions. |
+| Custom CLI | ACP or text on stdin | Register a trusted executable and argument array. Text adapters receive a turn on stdin and emit a JSON action envelope on stdout. |
+
+Set a default or add an adapter in `~/.dsh-pod/config.json`. Built-ins remain available. Set `DSH_POD_HOME` to choose a different configuration and history directory.
+
+```json
+{
+  "defaultAgent": "pi",
+  "concurrency": 4,
+  "adapters": {
+    "local-review": {
+      "protocol": "text",
+      "command": "/absolute/path/to/review-agent",
+      "args": ["--print"],
+      "modelFlag": "--model"
+    }
+  }
+}
+```
+
+The coordinator sees the registered adapter names. Specify a member, runtime and optional model in your mission. An adapter inherits its executable’s credentials, tool permissions and provider billing. Text adapters must run non-interactively. Use ACP or Pi RPC for interactive approvals. Model switches inside a healthy native session preserve its native conversation. A cross-runtime switch and a fork carry Pod context. New runtimes have their own tool sessions. [Adapter contract](docs/adapters.md)
+
+## Terminal and history
+
+From a checkout, run `node bin/pod.js` with a command below. To put `dsh-pod` on PATH, run `npm install -g github:Ethanzhou09/dsh-pod`.
+
+```sh
+dsh-pod doctor
+dsh-pod demo
+dsh-pod start "Use a worker and a verifier to review these fixtures"
+dsh-pod list
+dsh-pod tui
+dsh-pod board <run-id>
+```
+
+A standalone host stays in the foreground until Ctrl+C. Alt+S opens the terminal board when supported by the terminal. Use Tab to change panes, j/k or the arrows to move, g/G to jump, Enter for details, f for follow, p to filter, z to zoom and o for the member conversation. Press m to message a member, a to inspect and answer requests, and q to return.
+
+Each mission has a local append-only journal. After the host exits, `board` and `tui` can display the recorded run. A host interruption leaves an inspectable archive. Restart executable work as a new mission. The board listens on IPv4 loopback. Anyone with the full live URL on the host can inspect private messages and operate that mission.
+
+## Performance
+
+On Apple Silicon with Node 24.14.0, the offline benchmark ran four independent checksum jobs, each with 150 ms of simulated service latency. Both paths wrote and verified all four digests. The baseline used one process for the entire batch. The pod launched real local subprocesses for coordination, work and review. Seven paired runs followed one warm-up, alternating order.
+
+| Offline workload | Median | p95 |
+| --- | ---: | ---: |
+| Single process | 649.5 ms | 667.4 ms |
+| Four-worker pod | 295.0 ms | 328.2 ms |
+
+The median speedup was **2.20×** on this latency-bound fixture. Two live-model runs of the same small file-sum task both returned 432, 215 and 647:
+
+| Live-model path | Run 1 | Run 2 |
+| --- | ---: | ---: |
+| Single Pi | 7.98 s | 8.87 s |
+| Adaptive pod | 6.35 s (direct) | 24.19 s (delegated) |
+| Explicit Pi + agy team with verification | 28.43 s | 33.52 s |
+
+These samples include provider latency. The adaptive coordinator chose different plans for the same prompt. Use `/pod solo <task>` to guarantee one member for a small job. Longer independent tasks can amortize the extra coordination turns.
+
+```sh
+npm test
+npm run bench -- --check
+node scripts/bench-live.js --mixed
+```
+
+The first two commands run offline. The optional third uses your authenticated Pi and agy on temporary fixture files. Functional tests cover handoffs, stale reviews, bounded concurrency, permissions, direct messages, runtime failure, archives and the Harness command contract. The dashboard was also exercised in Chrome at desktop and mobile widths. Development verification used Harness 0.2.1-rc.2, Pi 1.7.0 and agy 1.5.18 on macOS.
+
+Pod is an independent MIT-licensed implementation inspired by the public Swarm workflow. Its war room, replay and terminal controls run locally. [Antigravity Swarm reference](https://antigravity.google/docs/swarm/) · [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
