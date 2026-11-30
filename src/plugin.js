@@ -23,6 +23,7 @@ export function apply(ctx) {
         const current = existing && (await existing)
         if (input === 'board' || input === 'status' || input === 'stop' || /^tell(?:\s|$)/.test(input)) {
           if (!current) throw new Error('Start a mission with /pod <mission> or try /pod demo.')
+          if (input === 'board') return { kind: 'success', text: 'War room: ' + current.url }
           if (input === 'stop') current.room.end('stopped', 'Stopped by operator')
           else if (/^tell(?:\s|$)/.test(input)) {
             const match = /^tell\s+@(\S+)\s+([\s\S]+)/.exec(input)
@@ -56,7 +57,7 @@ export function apply(ctx) {
           const running = await pending
           return {
             kind: 'success',
-            text: `War room · ${running.room.state.run.task}\n${running.url}\n/pod status · /pod tell @coordinator <message>`,
+            text: `${running.room.state.run.task}\n/pod status · /pod tell @coordinator <message>\nWar room: ${running.url}`,
           }
         } catch (error) {
           if (sessions.get(id) === pending) sessions.delete(id)

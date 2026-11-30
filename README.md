@@ -6,16 +6,15 @@ Run DeepSeek Harness, Pi and Antigravity CLI in one local team. Start a mission 
 
 ![DSH Pod war room with a roster, addressed posts, a handoff graph and the verified outcome of an offline example](docs/images/war-room.png)
 
-## Start in DeepSeek Harness
+## Start in DeepSeek Harness Desktop
 
-Use a working Harness Web profile, pnpm on your PATH, and a Node.js version supported by your Harness release. Standalone Pod requires Node.js 22.13 or newer. For a live mission, sign in to the agent runtimes you want to use. The built-in demo works offline.
+1. Open **Plugins → Add plugin** in the DeepSeek Harness desktop app. Enter `github:Ethanzhou09/dsh-pod` and install it.
+2. Enable **dsh-pod** in the install result. If Harness asks for a restart, save your work and restart the app.
+3. Open a conversation in your project workspace and enter **`/pod demo`**. The war room opens in the conversation’s right sidebar. Select a member to see its assignment and messages. Run `/pod board` to reopen it.
 
-```sh
-dsh plugin --profile web add github:Ethanzhou09/dsh-pod
-dsh web
-```
+If you have 0.1.0 installed, finish any active pod mission, remove the old version in **Plugins**, then install 0.1.1 from the same source.
 
-Open a conversation in your project workspace. Enter `/pod demo` and open the war-room address in the command result. The example plays a complete defect, fix and verification exchange using scripted agents. For real work, enter a mission:
+The offline demo takes a defect through discovery, rework and verification. On live missions, DeepSeek members use the runtime bundled with the desktop app. Pi and agy use their locally installed commands and sign-ins. Try this mission in a project workspace.
 
 ```text
 /pod Use Pi to check the date parser and agy to check the currency formatter. Give each its own tests. Have a verifier run both suites and report the result.
@@ -25,7 +24,7 @@ Open a conversation in your project workspace. Enter `/pod demo` and open the wa
 | --- | --- |
 | `/pod <mission>` | Starts work. While a pod is active, another instruction goes to its coordinator. |
 | `/pod solo <task>` | Starts one member with the original prompt and skips planning and review. |
-| `/pod board` | Returns the current mission’s board link. |
+| `/pod board` | Opens the war room in the current desktop conversation’s right sidebar. |
 | `/pod status` | Shows members, runtimes, failures, post count and the final result when available. |
 | `/pod tell @verifier <message>` | Delivers a private operator message to that member. |
 | `/pod stop` | Stops the mission, cancels outstanding requests and closes worker processes. |
@@ -74,7 +73,7 @@ The coordinator sees the registered adapter names. Specify a member, runtime and
 
 ## Terminal and history
 
-From a checkout, run `node bin/pod.js` with a command below. To put `dsh-pod` on PATH, run `npm install -g github:Ethanzhou09/dsh-pod`.
+Standalone mode requires Node.js 22.13 or newer. From a checkout, run `node bin/pod.js` with a command below. To put `dsh-pod` on PATH, run `npm install -g github:Ethanzhou09/dsh-pod`.
 
 ```sh
 dsh-pod doctor
@@ -114,6 +113,6 @@ npm run bench -- --check
 node scripts/bench-live.js --mixed
 ```
 
-The first two commands run offline. The optional third uses your authenticated Pi and agy on temporary fixture files. Functional tests cover handoffs, stale reviews, bounded concurrency, permissions, direct messages, runtime failure, archives and the Harness command contract. The dashboard was also exercised in Chrome at desktop and mobile widths. Development verification used Harness 0.2.1-rc.2, Pi 1.7.0 and agy 1.5.18 on macOS.
+The first two commands run offline. The optional third uses your authenticated Pi and agy on temporary fixture files. Functional tests cover handoffs, stale reviews, bounded concurrency, permissions, direct messages, runtime failure, archives and desktop sidebar commands. An isolated profile on macOS with Harness Desktop 0.2.2-rc.5 verified package installation, renderer discovery, the complete offline demo and bundled ACP session creation. The dashboard was also exercised in Chrome at desktop and mobile widths. Mixed-agent tests used Pi 1.7.0 and agy 1.5.18.
 
 Pod is an independent MIT-licensed implementation inspired by the public Swarm workflow. Its war room, replay and terminal controls run locally. [Antigravity Swarm reference](https://antigravity.google/docs/swarm/) · [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)

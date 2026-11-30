@@ -6,16 +6,15 @@
 
 ![深海蓝战情室，左侧是成员名册，中间是共享留言板，右侧展示任务交接图和验证结论](docs/images/war-room.png)
 
-## 在 Harness 里开始
+## 在 DeepSeek Harness 桌面客户端中开始
 
-准备一个可以正常启动的 Harness Web profile，确保 PATH 中有 pnpm，并使用该 Harness 版本支持的 Node.js。独立运行 Pod 需要 Node.js 22.13 或更新版本。真实任务使用各 agent 本机已有的登录配置，演示可完全离线运行。
+1. 打开 **DeepSeek Harness** 客户端，进入 **插件 → 添加插件**，输入 `github:Ethanzhou09/dsh-pod` 并安装。
+2. 在安装结果中启用 **dsh-pod**。若客户端提示重新启动，请保存当前工作并重启。
+3. 在项目工作区打开会话，输入 **`/pod demo`**。战情室会在该会话的右侧面板打开。点选成员可查看它收到的任务和留言，输入 `/pod board` 可重新打开战情室。
 
-```sh
-dsh plugin --profile web add github:Ethanzhou09/dsh-pod
-dsh web
-```
+已安装 0.1.0 的用户可以在「插件」页卸载旧版，再用同一地址安装 0.1.1。升级前先结束正在运行的鲸群任务。
 
-在目标工程的会话中输入 `/pod demo`，打开命令返回的战情室地址。演示使用脚本驱动的成员，完整重现一次发现缺陷、派回修改、重新验证的过程。也可以直接交付真实任务：
+离线演示会走完发现缺陷、派回修改、重新验证的过程。运行真实任务时，DeepSeek 成员使用客户端自带的 Harness 运行时，Pi 和 agy 使用你本机已配置的命令和登录信息。下面是一条可以直接发给团队的指令。
 
 ```text
 /pod 让 Pi 检查日期解析器，让 agy 检查金额格式化器，各自补上测试。请验证者运行两套测试并报告结果。
@@ -25,7 +24,7 @@ dsh web
 | --- | --- |
 | `/pod <任务>` | 启动鲸群。已有运行中的鲸群时，将新指令发给协调者。 |
 | `/pod solo <任务>` | 只启动一个成员，直接处理原始任务，跳过拆分与独立复核。 |
-| `/pod board` | 获取当前任务的战情室地址。 |
+| `/pod board` | 在当前客户端会话右侧打开战情室。 |
 | `/pod status` | 查看成员、运行时、错误、留言数及已产生的最终结论。 |
 | `/pod tell @verifier <内容>` | 私信指定成员，内容仅进入该成员的上下文。 |
 | `/pod stop` | 停止本次运行，取消待处理请求，结束成员进程。 |
@@ -74,7 +73,7 @@ dsh web
 
 ## 终端与历史记录
 
-在源码目录中可使用 `node bin/pod.js <命令>`。也可以通过 `npm install -g github:Ethanzhou09/dsh-pod` 安装独立的 `dsh-pod` 命令。
+在源码目录中可使用 Node.js 22.13 或更新版本执行 `node bin/pod.js <命令>`。也可以通过 `npm install -g github:Ethanzhou09/dsh-pod` 安装独立的 `dsh-pod` 命令。
 
 ```sh
 dsh-pod doctor
@@ -114,6 +113,6 @@ npm run bench -- --check
 node scripts/bench-live.js --mixed
 ```
 
-前两条完全离线。第三条可选，使用已登录的 Pi 和 agy，只处理临时生成的样例文件。功能测试覆盖接力、过期验收、并发限制、审批、私信隔离、故障暂停、历史回放及 Harness 命令入口。战情室另在 Chrome 桌面和手机宽度下验证。开发验证环境使用 macOS、Harness 0.2.1-rc.2、Pi 1.7.0 和 agy 1.5.18。
+前两条完全离线。第三条可选，使用已登录的 Pi 和 agy，只处理临时生成的样例文件。功能测试覆盖接力、过期验收、并发限制、审批、私信隔离、故障暂停、历史回放及客户端侧栏命令。macOS 桌面版 0.2.2-rc.5 的独立 profile 验证了插件包安装、客户端模块发现、完整离线演示以及内置 ACP 会话创建。战情室另在 Chrome 桌面和手机宽度下验证。混合成员测试使用 Pi 1.7.0 和 agy 1.5.18。
 
 DSH Pod 是独立的 MIT 开源插件，协作方式参考 Antigravity 公开的 Swarm 机制，战情室、回放和终端交互均由本地插件提供。[Antigravity Swarm 文档](https://antigravity.google/docs/swarm/) · [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)

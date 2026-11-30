@@ -1,6 +1,6 @@
 {
   "name": "dsh-pod",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A local, mixed-agent swarm and live war room for DeepSeek Harness",
   "type": "module",
   "license": "MIT",
@@ -11,6 +11,7 @@
   "main": "./src/plugin.js",
   "exports": {
     ".": "./src/plugin.js",
+    "./client": "./src/client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
@@ -20,6 +21,14 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-commands",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-sidebar-browser"
+      ]
     }
   },
   "files": [

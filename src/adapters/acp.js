@@ -1,4 +1,5 @@
 import { JsonLineProcess } from './json-lines.js'
+import manifest from '../../package.json' with { type: 'json' }
 export class AcpSession extends JsonLineProcess {
   send(message) {
     this.write({ jsonrpc: '2.0', ...message })
@@ -41,7 +42,7 @@ export class AcpSession extends JsonLineProcess {
         await this.request('initialize', {
           protocolVersion: 1,
           clientCapabilities: {},
-          clientInfo: { name: 'dsh-pod', version: '0.1.0' },
+          clientInfo: { name: manifest.name, version: manifest.version },
         })
         const session = await this.request('session/new', { cwd: this.cwd, mcpServers: [] })
         this.sessionId = session.sessionId

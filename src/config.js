@@ -1,10 +1,22 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 export const podHome = () => process.env.DSH_POD_HOME || join(homedir(), '.dsh-pod')
-export const builtins = {
-  dsh: { protocol: 'acp', command: 'dsh', args: ['acp'] },
+
+function dshAdapter() {
+  if (process.versions.electron && process.resourcesPath && process.env.ELECTRON_RUN_AS_NODE === '1') {
+    // Use the same executable and entry as the desktop app's bundled dsh launcher.
+    const cli = join(process.resourcesPath, 'app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js')
+    if (existsSync(cli)) {
+      return { protocol: 'acp', command: process.execPath, args: ['--expose-internals', cli, 'acp'] }
+    }
+  }
+  return { protocol: 'acp', command: 'dsh', args: ['acp'] }
+}
+
+const builtins = {
+  dsh: dshAdapter(),
   agy: { protocol: 'acp', command: 'agy', args: ['acp'] },
   pi: { protocol: 'pi-rpc', command: 'pi', args: ['--mode', 'rpc', '--no-session'] },
 }
