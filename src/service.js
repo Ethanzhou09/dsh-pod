@@ -1,10 +1,9 @@
 import { realpathSync } from 'node:fs'
 import { readConfig, podHome } from './config.js'
 import { Room } from './room.js'
-import { serve } from './server.js'
 import { demoRunner, demoTask } from './demo.js'
 
-export async function launch({
+export function startRoom({
   task,
   cwd,
   demo = false,
@@ -13,6 +12,7 @@ export async function launch({
   config = readConfig(home),
   hostModel,
   runner,
+  sessionId,
 }) {
   const room = new Room({
     task: demo ? demoTask : task,
@@ -26,16 +26,8 @@ export async function launch({
     runner: demo ? demoRunner() : runner,
   })
   try {
-    if (demo) room.emitData('run', { demo: true })
-    const board = await serve(room)
-    return {
-      room,
-      url: board.url,
-      close() {
-        room.close()
-        board.close()
-      },
-    }
+    if (demo || sessionId) room.emitData('run', { ...(demo && { demo: true }), ...(sessionId && { sessionId }) })
+    return room
   } catch (error) {
     room.close()
     throw error

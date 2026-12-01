@@ -14,6 +14,8 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
+      - run: npm ci
+      - run: npm run build && git diff --exit-code -- dist/client.js
       - run: npm test
       - run: npm run bench -- --check
       - run: npm pack --dry-run

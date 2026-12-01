@@ -12,7 +12,7 @@ function shape(name, attrs, parent) {
   parent.append(node)
   return node
 }
-export function drawGraph(root, members, posts, compact, open) {
+export function drawGraph(root, members, posts, compact, open, suffix = compact ? 'mini' : 'full') {
   const roster = Object.values(members)
   const active = new Set(posts.flatMap((p) => [p.from, ...p.to]))
   const shown = roster.filter((m) => active.has(m.id))
@@ -39,8 +39,7 @@ export function drawGraph(root, members, posts, compact, open) {
       { cx, cy, rx: rx * scale, ry: ry * scale, fill: 'none', stroke: '#2c4350', 'stroke-dasharray': '2 6' },
       svg,
     )
-  const defs = shape('defs', {}, svg),
-    suffix = compact ? 'mini' : 'full'
+  const defs = shape('defs', {}, svg)
   const marker = shape(
     'marker',
     {

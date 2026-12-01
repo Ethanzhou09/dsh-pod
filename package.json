@@ -1,6 +1,6 @@
 {
   "name": "dsh-pod",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "A local, mixed-agent swarm and live war room for DeepSeek Harness",
   "type": "module",
   "license": "MIT",
@@ -11,7 +11,7 @@
   "main": "./src/plugin.js",
   "exports": {
     ".": "./src/plugin.js",
-    "./client": "./src/client.js",
+    "./client": "./dist/client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
@@ -25,13 +25,16 @@
     "client": {
       "platform": "web",
       "inject": [
+        "@deepseek-ai/dsh-client-connection",
         "@deepseek-ai/dsh-client-ui-commands",
         "@deepseek-ai/dsh-client-ui-sidebar-right",
-        "@deepseek-ai/dsh-client-ui-sidebar-browser"
+        "@deepseek-ai/dsh-client-ui-primitives",
+        "@deepseek-ai/dsh-client-locale"
       ]
     }
   },
   "files": [
+    "dist",
     "src",
     "bin",
     "cordis.patch.yml",
@@ -41,7 +44,8 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "bench": "node scripts/bench.js",
-    "demo": "node bin/pod.js demo"
+    "demo": "node bin/pod.js demo",
+    "build": "node scripts/build-client.js"
   },
   "keywords": [
     "dsh-plugin",
@@ -49,5 +53,8 @@
     "swarm",
     "acp",
     "multi-agent"
-  ]
+  ],
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
 }

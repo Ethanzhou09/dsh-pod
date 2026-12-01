@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-import { readdirSync, readFileSync, statSync, accessSync, constants } from 'node:fs'
+import { readdirSync, readFileSync, statSync, accessSync, existsSync, constants } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { podHome, readConfig } from '../src/config.js'
-import { launch } from '../src/service.js'
+import { startRoom } from '../src/service.js'
+import { requestCliBoard } from '../src/cli-attach.js'
 import { serve } from '../src/server.js'
 import { emptyState, readJournal, reduceEvent } from '../src/journal.js'
 import { terminalBoard } from '../src/terminal.js'
@@ -36,8 +37,9 @@ async function locate(id) {
   const run = runs().find((r) => !id || r.id === id)
   if (!run) throw new Error('No matching mission. Use dsh-pod list.')
   try {
-    const url = readFileSync(join(run.dir, 'board.url'), 'utf8'),
-      address = new URL(url)
+    const url = existsSync(join(run.dir, 'board.url'))
+      ? readFileSync(join(run.dir, 'board.url'), 'utf8') : await requestCliBoard(run.dir)
+    const address = new URL(url)
     if (address.protocol !== 'http:' || address.hostname !== '127.0.0.1')
       throw new Error('Invalid local address')
     const res = await fetch(new URL('/api/state', address), {
@@ -50,7 +52,10 @@ async function locate(id) {
     /* Closed hosts retain their journals. */
   }
   const state = readJournal(join(run.dir, 'events.ndjson')).reduce(reduceEvent, emptyState())
-  if (state.run.status === 'active') state.run.status = 'interrupted'
+  if (state.run.status === 'active') {
+    // A native desktop mission may still be running on Harness's own connection.
+    state.run.status = state.run.sessionId ? 'snapshot' : 'interrupted'
+  }
   const board = await serve({ state }, { archive: true })
   shutdown(() => board.close())
   return board
@@ -92,16 +97,24 @@ async function main([command, ...args]) {
     return
   }
   if (!['start', 'solo', 'demo'].includes(command)) throw new Error(usage)
-  const live = await launch({
+  const room = startRoom({
     task: args.join(' '),
     cwd: process.cwd(),
     demo: command === 'demo',
     solo: command === 'solo',
   })
-  console.log(live.url)
-  console.log('Run', live.room.state.run.id, '· Ctrl+C closes this host.')
-  shutdown(() => live.close())
-  live.room.on('change', ({ type, data }) => {
+  let board
+  try {
+    board = await serve(room)
+  } catch (error) {
+    room.close()
+    throw error
+  }
+  const close = () => { room.close(); board.close() }
+  console.log(board.url)
+  console.log('Run', room.state.run.id, '· Ctrl+C closes this host.')
+  shutdown(close)
+  room.on('change', ({ type, data }) => {
     if (type === 'post') console.log('#' + data.n, data.from, '→', data.to.join(', ') || 'board')
     if (type === 'run' && data.result) console.log(data.status, data.result)
   })
@@ -115,13 +128,13 @@ async function main([command, ...args]) {
           process.stdin.off('data', input)
           process.stdin.setRawMode(false)
           process.stdin.pause()
-          live.close()
+          close()
           return
         }
         if (!buf.toString().includes('\x1bs')) return
         process.stdin.off('data', input)
         try {
-          await terminalBoard(live.url)
+          await terminalBoard(board.url)
         } finally {
           menu()
         }

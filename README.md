@@ -4,7 +4,7 @@
 
 Run DeepSeek Harness, Pi and Antigravity CLI in one local team. Start a mission with `/pod`, follow the handoffs on a shared board, and open any member to inspect its brief, runtime, conversation and blockers.
 
-![DSH Pod war room with a roster, addressed posts, a handoff graph and the verified outcome of an offline example](docs/images/war-room.png)
+![Native Pod war-room tab in DeepSeek Harness Desktop showing a completed offline mission and its shared messages](docs/images/war-room.png)
 
 ## Start in DeepSeek Harness Desktop
 
@@ -12,7 +12,9 @@ Run DeepSeek Harness, Pi and Antigravity CLI in one local team. Start a mission 
 2. Enable **dsh-pod** in the install result. If Harness asks for a restart, save your work and restart the app.
 3. Open a conversation in your project workspace and enter **`/pod demo`**. The war room opens in the conversation’s right sidebar. Select a member to see its assignment and messages. Run `/pod board` to reopen it.
 
-If you have 0.1.0 installed, finish any active pod mission, remove the old version in **Plugins**, then install 0.1.1 from the same source.
+The desktop war room uses a Harness sidebar tab and UI primitives. Updates, messages and approvals travel over the existing authenticated host connection. Each conversation reuses one tab and receives ordered incremental events while work is running.
+
+To upgrade from 0.1.x, finish any active pod mission, remove the old version in **Plugins**, then install 0.2.0 from the same source.
 
 The offline demo takes a defect through discovery, rework and verification. On live missions, DeepSeek members use the runtime bundled with the desktop app. Pi and agy use their locally installed commands and sign-ins. Try this mission in a project workspace.
 
@@ -39,7 +41,7 @@ The verifier can return a concrete defect to its author. A new worker report or 
 - **Members.** Inspect current activity, model, brief, turn history and runtime errors. Change a waiting member’s model or runtime, create numbered groups through the coordinator, fork a member’s public working context or retire a worker.
 - **Graph.** Directed edges show handoffs. Edge width grows with the post count. Step the timeline, play an exchange, or jump back to live. Select a node to inspect the member.
 
-![Handoff graph paused at a verifier’s request for a correction, with a post replay slider](docs/images/graph.png)
+![Native handoff graph replaying the ninth post, when the verifier reports its review](docs/images/graph.png)
 
 Workers normally share the session workspace. Ask for isolated Git working copies when edits overlap. Each starts at committed HEAD. Ask an integration worker to land the commits in the main workspace before final verification. Retiring a member preserves its working copy and uncommitted work.
 
@@ -86,7 +88,11 @@ dsh-pod board <run-id>
 
 A standalone host stays in the foreground until Ctrl+C. Alt+S opens the terminal board when supported by the terminal. Use Tab to change panes, j/k or the arrows to move, g/G to jump, Enter for details, f for follow, p to filter, z to zoom and o for the member conversation. Press m to message a member, a to inspect and answer requests, and q to return.
 
-Each mission has a local append-only journal. After the host exits, `board` and `tui` can display the recorded run. A host interruption leaves an inspectable archive. Restart executable work as a new mission. The board listens on IPv4 loopback. Anyone with the full live URL on the host can inspect private messages and operate that mission.
+Each mission has a local append-only journal. After a desktop restart, enter `/pod board` in the originating conversation to review its last native mission. Start a new mission to resume execution.
+
+The desktop panel uses the existing Harness connection. Starting a standalone mission or explicitly attaching `dsh-pod tui` or `dsh-pod board` to a desktop mission opens an IPv4 loopback service for the CLI. Anyone with the full CLI address can operate that mission. After the host exits the CLI can replay its journal.
+
+The desktop component source lives in `src/desktop/`. Contributors can run `npm ci && npm run build` to rebuild the renderer entry shipped with Git installs.
 
 ## Performance
 
@@ -113,6 +119,6 @@ npm run bench -- --check
 node scripts/bench-live.js --mixed
 ```
 
-The first two commands run offline. The optional third uses your authenticated Pi and agy on temporary fixture files. Functional tests cover handoffs, stale reviews, bounded concurrency, permissions, direct messages, runtime failure, archives and desktop sidebar commands. An isolated profile on macOS with Harness Desktop 0.2.2-rc.5 verified package installation, renderer discovery, the complete offline demo and bundled ACP session creation. The dashboard was also exercised in Chrome at desktop and mobile widths. Mixed-agent tests used Pi 1.7.0 and agy 1.5.18.
+The first two commands run offline. The optional third uses your authenticated Pi and agy on temporary fixture files. Functional tests cover handoffs, stale reviews, bounded concurrency, permissions, direct messages, runtime failure, archives and desktop sidebar commands. An isolated macOS Harness Desktop 0.2.2-rc.5 profile verified installation, the offline demo, native tab reuse, public and private messages, operator replies, graph node details and reopening an archive after restart. The packaged-host check is in [check-desktop.mjs](scripts/check-desktop.mjs). The dashboard was also exercised in Chrome at desktop and mobile widths. Mixed-agent tests used Pi 1.7.0 and agy 1.5.18.
 
 Pod is an independent MIT-licensed implementation inspired by the public Swarm workflow. Its war room, replay and terminal controls run locally. [Antigravity Swarm reference](https://antigravity.google/docs/swarm/) · [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)

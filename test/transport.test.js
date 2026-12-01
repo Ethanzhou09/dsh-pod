@@ -108,6 +108,7 @@ test('Harness slash command binds to the session workspace and keeps different s
   process.env.DSH_POD_HOME = home
   let command, dispose
   apply({
+    connection: { fetch: { register() {} } },
     commands: {
       register(def) {
         command = def
@@ -129,8 +130,8 @@ test('Harness slash command binds to the session workspace and keeps different s
   assert.equal((await execute('empty', 'demo', '')).kind, 'error')
   const result = await execute('first', 'demo')
   const board = await execute('first', 'board')
-  assert.match(board.text, /^War room: http:\/\/127\.0\.0\.1:\d+\/#[-\w]{43}$/)
-  assert.equal(result.text.split('\n').at(-1), board.text)
+  assert.match(board.text, /^DSH Pod · War room · [a-f\d-]{36}$/)
+  assert.equal(result.text, board.text)
   assert.equal((await execute('second', 'board')).kind, 'error')
   const status = await execute('first', 'status')
   assert.match(status.text, /coordinator/)
