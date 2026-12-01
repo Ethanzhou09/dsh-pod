@@ -68,7 +68,12 @@ try {
   const command = async (line) =>
     (await ctx.commands.execute(handle.agent, '/pod ' + line, [], AbortSignal.timeout(12000))).result
   assert.equal((await command('demo')).kind, 'success')
-  handle.agent.followup({
+  // The demo is still running after the old 1.5 s launch acknowledgement.
+  // The native turn must span that boundary and accept real-time steering.
+  await delay(1800)
+  assert.equal(handle.agent.status, 'running')
+  assert.equal(handle.agent.session.deriveMessages().filter(m => m.role === 'assistant').length, 0)
+  handle.agent.steer({
     id: 'pod-follow-up', role: 'user', source: { kind: 'user' },
     content: [{ type: 'text', text: 'Check the edge cases too.' }],
   })

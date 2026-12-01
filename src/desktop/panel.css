@@ -313,3 +313,19 @@
     max-height: 54vh;
   }
 }
+
+.pod-chat-entry {
+  max-width: 100%;
+  min-width: 0;
+}
+.pod-chat-entry > :is(svg, span:first-of-type) {
+  flex-shrink: 0;
+}
+.pod-chat-task {
+  max-inline-size: 26ch;
+  color: var(--dsw-alias-label-secondary, inherit);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: normal;
+}

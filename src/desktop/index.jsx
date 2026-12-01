@@ -28,13 +28,27 @@ function PodIcon() {
 function PodCommand({ node, openBoard, t }) {
   const result = node.outcome
   const match = result?.kind === 'success' && commandResult.exec(result.text ?? '')
-  if (match)
-    return (
-      <Action onClick={() => openBoard(match[2])}>
+  if (match) {
+    const mission = node.args?.trim()
+    const isBoardCommand = mission === 'board'
+    const entry = (
+      <Action className="pod-chat-entry" onClick={() => openBoard(match[2])}>
         <PodIcon />
-        {t('openBoard')}
+        <span>{t('openBoard')}</span>
+        {mission && !isBoardCommand && <span className="pod-chat-task" title={mission}>{mission}</span>}
       </Action>
     )
+    // Earlier plugin versions returned a War room marker even on launch.
+    // Keep those historical links accessible under their original commands.
+    if (match[1] === 'War room')
+      return (
+        <details>
+          <summary>/pod {mission}</summary>
+          {entry}
+        </details>
+      )
+    return entry
+  }
   if (!result?.text) return <code>/pod</code>
   return (
     <details open={result.kind === 'error'}>

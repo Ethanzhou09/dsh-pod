@@ -206,3 +206,52 @@ test('explicit solo uses the original prompt and never allocates a verifier or w
   assert.deepEqual(Object.keys(room.state.members), ['coordinator'])
   assert.equal(room.state.run.result, '9')
 })
+
+test('a native single-action reply follows the same role checks as an actions envelope', async (t) => {
+  const room = make(t, async () => '{"op":"answer","text":"entry.js imports routes.js"}')
+  await until(() => room.state.run.status === 'complete')
+  assert.equal(room.state.run.result, 'entry.js imports routes.js')
+  for (const reply of [
+    '{"op":"answer","text":"unverified"}',
+    '{"op":"pass","text":"approved"}',
+    '{"op":"post","to":"user","text":"wrong destination type"}',
+    '{"op":"post","actions":false,"text":"ambiguous"}',
+  ]) assert.throws(() => parseTurn(reply, 'worker'))
+})
+
+test('ACP commentary may touch the final JSON and include unmatched braces or quoted code', () => {
+  const action = { op: 'answer', text: 'The code contains "}" and { label }. The path ends in a backslash ' + '\\' }
+  const envelope = JSON.stringify({ actions: [action] }, null, 2)
+  for (const prefix of ['Reading {files} now.', 'A note with an unmatched " or {', 'Checking…\n```json\n']) {
+    assert.deepEqual(parseTurn(prefix + envelope + (prefix.endsWith('\n') ? '\n```' : ''), 'coordinator'), [action])
+  }
+  assert.throws(() => parseTurn(envelope + ' trailing prose', 'coordinator'))
+})
+
+test('finishing during a queued verifier turn waits without creating another review cycle', async (t) => {
+  const review = Promise.withResolvers()
+  const room = make(t, async ({ member }) => {
+    if (member.id === 'coordinator' && member.turns === 1) {
+      return JSON.stringify({ actions: [{ op: 'post', to: ['verifier'], text: 'Review the files.' }] })
+    }
+    if (member.id === 'verifier' && member.turns === 1) {
+      // Queue a second verifier turn before the first pass reaches the coordinator.
+      room.post('coordinator', ['verifier'], 'The worker report is ready.')
+      return '{"op":"pass","text":"Independent review passed."}'
+    }
+    if (member.id === 'verifier') {
+      await review.promise
+      return '{"actions":[]}'
+    }
+    return '{"op":"finish","text":"Verified result."}'
+  })
+  try {
+    await until(() => room.finishWaitingForVerifier)
+    assert.equal(room.state.posts.filter(p => p.kind === 'review').length, 0)
+  } finally {
+    review.resolve()
+  }
+  await until(() => room.state.run.status === 'complete')
+  assert.equal(room.member('verifier').turns, 2)
+  assert.equal(room.state.run.result, 'Verified result.')
+})

@@ -12,7 +12,7 @@ Run DeepSeek Harness, Pi and Antigravity CLI in one local team. Start a mission 
 2. Enable **dsh-pod** in the install result. If Harness asks for a restart, save your work and restart the app.
 3. Open a project conversation and enter **`/pod demo`**. The coordinator reports assignments, verification and the final result in the main chat. Select **Open war room** in the conversation to inspect the team’s board, members and handoffs in the right sidebar.
 
-While a mission is active, type an ordinary message such as “Who is reviewing the fix?” or “Prioritize the empty-input case.” It goes to that mission’s coordinator. You can answer a single pending coordinator question here. Worker questions and tool approvals are available in the war room. Attach a file or image, or provide its workspace path. The coordinator receives the host’s read-only path for an attachment. After completion or stop, ordinary messages go back to Harness with the conversation history intact. Each mission’s chat button reopens its own board.
+During a mission, the native chat turn shows the coordinator at work, streams a short sample of each member’s tool calls, and receives the result when the pod finishes. You can send another message while work is in progress. While a mission is active, type an ordinary message such as “Who is reviewing the fix?” or “Prioritize the empty-input case.” It goes to that mission’s coordinator. You can answer a single pending coordinator question here. Worker questions and tool approvals are available in the war room. Attach a file or image, or provide its workspace path. The coordinator receives the host’s read-only path for an attachment. After completion or stop, ordinary messages go back to Harness with the conversation history intact. Each mission’s chat button reopens its own board.
 
 ![The coordinator answers an ordinary follow-up in the native chat beside the shared board](docs/images/main-conversation.png)
 
@@ -126,5 +126,9 @@ node scripts/bench-live.js --mixed
 ```
 
 The first two commands run offline. The optional third uses your authenticated Pi and agy on temporary fixture files. Functional tests cover handoffs, stale reviews, bounded concurrency, permissions, direct messages, runtime failure, archives and desktop sidebar commands. An isolated macOS Harness Desktop 0.2.2-rc.5 profile verified installation, the offline demo, native tab reuse, public and private messages, operator replies, graph node details and reopening an archive after restart. The packaged-host check is in [check-desktop.mjs](scripts/check-desktop.mjs). The dashboard was also exercised in Chrome at desktop and mobile widths. Mixed-agent tests used Pi 1.7.0 and agy 1.5.18.
+
+The screenshot below comes from a signed-in DeepSeek run on a temporary two-file project. The main chat shows the coordinator’s tool calls and both read-only assignments while the native turn is still running.
+
+![Harness Desktop at 16 seconds, with coordinator tool activity and assignments to entryreader and labelreader](docs/images/live-mission.png)
 
 Pod is an independent MIT-licensed implementation inspired by the public Swarm workflow. Its war room, replay and terminal controls run locally. [Antigravity Swarm reference](https://antigravity.google/docs/swarm/) · [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)

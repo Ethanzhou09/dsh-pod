@@ -11,7 +11,8 @@ test('the shipped renderer registers a keyed Harness component and opens one tab
     slots = []
   let listener, definition, plugin
   const load = (descriptor) => {
-    plugin = descriptor.factory(() => ({}))
+    const element = (type, props) => ({ type, props })
+    plugin = descriptor.factory((name) => name === 'react/jsx-runtime' ? { jsx: element, jsxs: element } : {})
   }
   runInNewContext(readFileSync(file, 'utf8'), {
     window: { __ModuleLoader__: { load } },
@@ -62,6 +63,23 @@ test('the shipped renderer registers a keyed Harness component and opens one tab
   assert.equal(typeof slots[0][1], 'function')
   const id = 'f570f644-4534-42d3-b88b-f3668fc45c5d'
   const result = { kind: 'success', text: 'DSH Pod · War room · ' + id }
+  const [, render] = slots.find(([slot]) => slot.name === 'conversation.chat.commandview')
+  let opened
+  const commandRow = (marker, args, runId) => render({
+    node: { args, outcome: { kind: 'success', text: 'DSH Pod · ' + marker + ' · ' + runId } },
+    openBoard: (id) => { opened = id },
+    t: (key) => key,
+  })
+  const old = commandRow('War room', '分析旧项目', id)
+  assert.equal(old.type, 'details')
+  assert.ok(!old.props.open)
+  old.props.children[1].props.onClick()
+  assert.equal(opened, id)
+  const currentId = 'f570f644-4534-42d3-b88b-f3668fc45c6e'
+  const current = commandRow('Mission', '分析当前项目', currentId)
+  assert.equal(current.props.children.at(-1).props.children, '分析当前项目')
+  current.props.onClick()
+  assert.equal(opened, currentId)
   listener('one', 'pod', result)
   listener('two', 'pod', result)
   listener('two', 'else', result)

@@ -24,6 +24,7 @@ const reserved = new Set([
 ])
 const quiet = new Set(['waiting', 'retired'])
 const MAX_MEMBERS = 64
+const reviewRequest = 'The coordinator requested completion. Review outstanding work and sign off when ready.'
 
 export class Room extends EventEmitter {
   constructor({ task, cwd, home, config, runner, solo = false, clock = Date.now }) {
@@ -240,6 +241,21 @@ export class Room extends EventEmitter {
       this.cancelApprovals(id)
       if (!['paused', 'retired'].includes(member.status))
         this.emitData('member', { id, status: this.queue.has(id) ? 'queued' : 'waiting', activity: '' })
+      if (id === 'verifier' && this.finishWaitingForVerifier && member.status === 'waiting') {
+        this.finishWaitingForVerifier = false
+        if (
+          this.state.run.status === 'active' && !this.queue.has('coordinator') &&
+          !this.hasPendingRequests() && !this.outstandingWorkers().length
+        ) {
+          const signed = this.verified === this.revision
+          this.post(
+            'system',
+            [signed ? 'coordinator' : 'verifier'],
+            signed ? 'The verifier has settled. Report the verified outcome.' : reviewRequest,
+            { kind: 'review' },
+          )
+        }
+      }
       this.schedule()
       if (this.closed && !this.running.size) this.journal.close()
     }
@@ -329,18 +345,20 @@ export class Room extends EventEmitter {
       this.end('complete', text)
     }
     if (op === 'finish') {
+      const verifier = this.member('verifier')
+      // A review may have another message queued when it signs off. Sending
+      // another review now would keep it perpetually busy at each finish request.
+      if (this.running.has('verifier') || this.queue.has('verifier')) {
+        this.finishWaitingForVerifier = true
+        return
+      }
       if (
         this.hasPendingRequests() ||
         this.verified !== this.revision ||
         this.outstandingWorkers().length ||
-        !quiet.has(this.member('verifier').status)
+        !quiet.has(verifier.status)
       ) {
-        return this.post(
-          'system',
-          ['verifier'],
-          'The coordinator requested completion. Review outstanding work and sign off when ready.',
-          { kind: 'review' },
-        )
+        return this.post('system', ['verifier'], reviewRequest, { kind: 'review' })
       }
       this.post('coordinator', [], text, { kind: 'result', wake: false })
       this.end('complete', text)
