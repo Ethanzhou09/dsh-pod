@@ -6,6 +6,7 @@
     <title>War room · DSH Pod</title>
     <link rel="icon" href="/mark.svg" />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/mentions.css" />
   </head>
   <body>
     <header class="mast">
@@ -56,14 +57,22 @@
             <form id="composer">
               <label for="message" id="compose-label">Post to the board</label>
               <div class="compose-row">
-                <textarea
-                  id="message"
-                  rows="1"
-                  maxlength="64000"
-                  placeholder="Message the coordinator, or @mention a member…"
-                  required
-                ></textarea
-                ><button class="primary">Send</button>
+                <div class="pod-mention-field">
+                  <textarea
+                    id="message"
+                    rows="1"
+                    maxlength="64000"
+                    aria-autocomplete="list"
+                    aria-haspopup="listbox"
+                    placeholder="Message the coordinator, or @mention a member…"
+                    required
+                  ></textarea>
+                  <div id="mention-menu" class="pod-mention-menu" hidden>
+                    <div id="mention-recipients" role="listbox" aria-label="Mention a recipient"></div>
+                    <div role="status">No matching recipients.</div>
+                  </div>
+                </div>
+                <button class="primary">Send</button>
               </div>
             </form>
           </div>

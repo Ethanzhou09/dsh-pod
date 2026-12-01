@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "sans",
+        "files": [
+          "src/web/index.html"
+        ],
+        "createdAt": "2026-12-01T15:17:46.240Z",
+        "reason": "DESIGN.md specifies DM Sans, system-ui and sans-serif for this board. The detector split the documented family or fallback into the token sans."
+      }
+    ]
+  }
+}

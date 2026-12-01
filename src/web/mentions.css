@@ -1,0 +1,61 @@
+.pod-mention-field {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+.pod-mention-menu {
+  position: absolute;
+  z-index: 3;
+  inset-inline: 0;
+  bottom: calc(100% + 5px);
+  padding: 3px;
+  color: #eef6f7;
+  background: #102634;
+  border: 1px solid #527083;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.pod-mention-menu[hidden],
+.pod-mention-menu [hidden] {
+  display: none;
+}
+.pod-mention-menu [role='listbox'] {
+  position: relative;
+  max-height: min(210px, 32vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.pod-mention-menu [role='option'] {
+  appearance: none;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  padding: 7px 9px;
+  border-radius: 4px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.pod-mention-menu [role='option']:hover {
+  background: #203846;
+}
+.pod-mention-menu [aria-selected='true'] {
+  background: #294653;
+  color: #a6efce;
+}
+.pod-mention-menu small,
+.pod-mention-menu [role='status'] {
+  font-size: 12px;
+  color: #aec1cd;
+}
+.pod-mention-menu [role='status'] {
+  padding: 7px 9px;
+}

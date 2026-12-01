@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { attachMentionPicker } from '../web/mentions.js'
 
 export function Action({ children, ...props }) {
   return (
@@ -27,9 +28,36 @@ export function Confirm({ label, perform, t }) {
   )
 }
 
-export function Composer({ label, placeholder, submit, t }) {
+function MentionMenu({ input, members, t, onInsert }) {
+  const id = useId()
+  const popup = useRef(null)
+  const picker = useRef(null)
+  const roster = useRef(members)
+  useLayoutEffect(() => {
+    roster.current = members
+    picker.current?.refresh()
+  }, [members])
+  useLayoutEffect(() => {
+    const controller = attachMentionPicker(input.current, popup.current, () => roster.current, t, onInsert)
+    picker.current = controller
+    return () => {
+      controller.dispose()
+      picker.current = null
+    }
+  }, [input, t, onInsert])
+  return (
+    <div ref={popup} className="pod-mention-menu" hidden>
+      <div id={id} role="listbox" aria-label={t('mentionRecipients')} />
+      <div role="status">{t('noMentions')}</div>
+    </div>
+  )
+}
+
+export function Composer({ label, placeholder, submit, t, members }) {
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
+  const input = useRef(null)
+  const id = useId()
   return (
     <form
       className="pod-compose"
@@ -44,9 +72,13 @@ export function Composer({ label, placeholder, submit, t }) {
         }
       }}
     >
-      <label>
-        <span>{label}</span>
+      <label htmlFor={id}>{label}</label>
+      <div className="pod-mention-field">
         <textarea
+          ref={input}
+          id={id}
+          aria-autocomplete={members ? 'list' : undefined}
+          aria-haspopup={members ? 'listbox' : undefined}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           rows={2}
@@ -54,7 +86,8 @@ export function Composer({ label, placeholder, submit, t }) {
           placeholder={placeholder}
           disabled={sending}
         />
-      </label>
+        {members && <MentionMenu input={input} members={members} t={t} onInsert={setDraft} />}
+      </div>
       <Action type="submit" variant="primary" disabled={sending || !draft.trim()}>
         {t('send')}
       </Action>

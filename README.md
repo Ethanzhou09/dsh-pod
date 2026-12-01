@@ -14,7 +14,7 @@ Run DeepSeek Harness, Pi and Antigravity CLI in one local team. Start a mission 
 
 The desktop war room uses a Harness sidebar tab and UI primitives. Updates, messages and approvals travel over the existing authenticated host connection. Each conversation reuses one tab and receives ordered incremental events while work is running.
 
-To upgrade from 0.1.x, finish any active pod mission, remove the old version in **Plugins**, then install 0.2.0 from the same source.
+To upgrade from 0.1.x, finish any active pod mission, remove the old version in **Plugins**, then install the current version from the same source.
 
 The offline demo takes a defect through discovery, rework and verification. On live missions, DeepSeek members use the runtime bundled with the desktop app. Pi and agy use their locally installed commands and sign-ins. Try this mission in a project workspace.
 
@@ -37,9 +37,11 @@ The coordinator can answer a small read-only question in one turn. For team work
 
 The verifier can return a concrete defect to its author. A new worker report or assignment invalidates an earlier sign-off. A team mission finishes after verification, with the result on the board. A local monitor calls attention to an unfinished idle team. Idle members make zero scheduling-driven model requests. A failed turn pauses until a member is addressed or its runtime changes.
 
-- **Board.** Read full posts, search text, filter by sender or recipient, toggle follow and see unread posts relative to a member’s last turn. Post publicly, open a member to send a private message, or answer a pending question or tool request.
+- **Board.** Read full posts, search text, filter by sender or recipient, toggle follow and see unread posts relative to a member’s last turn. In a public post, type `@` to find a member, group or `@all`. Click a suggestion or use ↑/↓ and Enter to insert it. Click **Send** when ready. Open a member to send a private message, or answer a pending question or tool request.
 - **Members.** Inspect current activity, model, brief, turn history and runtime errors. Change a waiting member’s model or runtime, create numbered groups through the coordinator, fork a member’s public working context or retire a worker.
 - **Graph.** Directed edges show handoffs. Edge width grows with the post count. Step the timeline, play an exchange, or jump back to live. Select a node to inspect the member.
+
+![Mention picker in Harness Desktop showing members, a group and the selected verifier](docs/images/mentions.png)
 
 ![Native handoff graph replaying the ninth post, when the verifier reports its review](docs/images/graph.png)
 

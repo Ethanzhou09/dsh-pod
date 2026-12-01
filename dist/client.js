@@ -44,12 +44,174 @@ function reduceEvent(state, event) {
   return state;
 }
 function mentionedNames(text) {
-  return [...text.matchAll(/(?<![A-Za-z0-9_.+-])@([a-z][a-z0-9-]*)\b/g)].map((match) => match[1]);
+  return [...text.matchAll(/(?<![A-Za-z0-9_.+-])[@＠]([a-z][a-z0-9-]*)(?![\w-])/g)].map((match) => match[1]);
 }
 
 // src/desktop/common.jsx
 var import_react = require("react");
 var import_dsh_client_ui_primitives = require("@deepseek-ai/dsh-client-ui-primitives");
+
+// src/web/mentions.js
+function mentionAtCaret(text, start, end) {
+  if (start !== end) return null;
+  const match = /(?<![A-Za-z0-9_.+-])[@＠]([\p{L}\p{N}\p{M}-]*)$/u.exec(text.slice(0, start));
+  if (!match) return null;
+  const suffix = /^[A-Za-z0-9-]*/.exec(text.slice(end))[0];
+  return { start: match.index, end: end + suffix.length, query: match[1] };
+}
+function mentionChoices(members, query, t) {
+  const choices = /* @__PURE__ */ new Map();
+  const groups = /* @__PURE__ */ new Set();
+  for (const member of Object.values(members)) {
+    if (member.role === "monitor" || member.status === "retired") continue;
+    const detail = [t(member.role), member.agent].filter(Boolean).join(" \xB7 ");
+    choices.set(member.id, { id: member.id, detail });
+    if (member.group) groups.add(member.group);
+  }
+  for (const id of groups) choices.set(id, { id, detail: t("mentionGroup") });
+  if (choices.size) choices.set("all", { id: "all", detail: t("all") });
+  const term = query.toLowerCase();
+  const matches = [...choices.values()].filter(
+    ({ id, detail }) => id.includes(term) || detail.toLowerCase().includes(term)
+  );
+  return matches.sort((a, b) => Number(b.id.startsWith(term)) - Number(a.id.startsWith(term)));
+}
+function insertMention(input, token, id) {
+  const next = input.value[token.end];
+  const space = next === void 0 || /[\p{L}\p{N}@＠]/u.test(next) ? " " : "";
+  const replacement = "@" + id + space;
+  if (input.maxLength >= 0 && input.value.length - (token.end - token.start) + replacement.length > input.maxLength)
+    return false;
+  input.setRangeText(replacement, token.start, token.end, "end");
+  if (next === " ") input.setSelectionRange(input.selectionEnd + 1, input.selectionEnd + 1);
+  return true;
+}
+function attachMentionPicker(input, popup, getMembers, t, onInsert = () => {
+}) {
+  const list = popup.querySelector('[role="listbox"]');
+  const empty = popup.querySelector('[role="status"]');
+  const listeners = new AbortController();
+  const listen = (node, name, handler) => node.addEventListener(name, handler, { signal: listeners.signal });
+  let token, choices = [], active = 0, dismissed, composing = false;
+  function close() {
+    if (popup.hidden) return;
+    popup.hidden = true;
+    input.removeAttribute("aria-activedescendant");
+    input.removeAttribute("aria-controls");
+    token = null;
+  }
+  function highlight(index) {
+    list.children[active]?.setAttribute("aria-selected", "false");
+    active = index;
+    const row = list.children[active];
+    if (!row) return;
+    row.setAttribute("aria-selected", "true");
+    input.setAttribute("aria-activedescendant", row.id);
+    if (row.offsetTop < list.scrollTop) list.scrollTop = row.offsetTop;
+    if (row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight)
+      list.scrollTop = row.offsetTop + row.offsetHeight - list.clientHeight;
+  }
+  function refresh() {
+    if (input !== input.ownerDocument.activeElement || composing) return close();
+    const next = mentionAtCaret(input.value, input.selectionStart, input.selectionEnd);
+    if (!next) {
+      dismissed = null;
+      return close();
+    }
+    if (dismissed?.start === next.start && dismissed.query === next.query) return close();
+    dismissed = null;
+    const sameQuery = token?.start === next.start && token.query === next.query;
+    const options = mentionChoices(getMembers(), next.query, t);
+    token = next;
+    if (sameQuery && options.length === choices.length && options.every((item, i) => item.id === choices[i].id && item.detail === choices[i].detail))
+      return;
+    const selectedId = sameQuery && choices[active]?.id;
+    choices = options;
+    list.replaceChildren(
+      ...choices.map(({ id, detail }) => {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.tabIndex = -1;
+        row.setAttribute("role", "option");
+        row.setAttribute("aria-selected", "false");
+        row.id = list.id + "-" + id;
+        row.dataset.id = id;
+        const name = document.createElement("strong");
+        name.textContent = "@" + id;
+        const description = document.createElement("small");
+        description.textContent = detail;
+        row.append(name, description);
+        return row;
+      })
+    );
+    popup.hidden = false;
+    empty.hidden = choices.length > 0;
+    list.hidden = !choices.length;
+    input.removeAttribute("aria-activedescendant");
+    input.setAttribute("aria-controls", list.id);
+    highlight(
+      Math.max(
+        0,
+        choices.findIndex(({ id }) => id === selectedId)
+      )
+    );
+  }
+  function choose(id) {
+    if (!token || !insertMention(input, token, id)) return;
+    dismissed = mentionAtCaret(input.value, input.selectionStart, input.selectionEnd);
+    close();
+    onInsert(input.value);
+  }
+  listen(input, "input", () => {
+    dismissed = null;
+    refresh();
+  });
+  listen(input, "focus", refresh);
+  listen(input, "blur", () => {
+    dismissed = null;
+    close();
+  });
+  listen(input, "selectionchange", refresh);
+  listen(input, "compositionstart", () => {
+    composing = true;
+    close();
+  });
+  listen(input, "compositionend", () => {
+    composing = false;
+    refresh();
+  });
+  listen(input, "keydown", (event) => {
+    if (!token || composing || event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey || event.altKey)
+      return;
+    if (event.key === "Escape") {
+      dismissed = token;
+      close();
+    } else if (choices.length && ["ArrowDown", "ArrowUp"].includes(event.key)) {
+      const delta = event.key === "ArrowDown" ? 1 : -1;
+      highlight((active + delta + choices.length) % choices.length);
+    } else if (choices.length && event.key === "Enter" && !event.shiftKey) {
+      choose(choices[active].id);
+    } else return;
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  listen(list, "mousedown", (event) => {
+    if (event.target.closest('[role="option"]')) event.preventDefault();
+  });
+  listen(list, "click", (event) => {
+    const row = event.target.closest('[role="option"]');
+    if (row) choose(row.dataset.id);
+  });
+  return {
+    refresh,
+    dispose() {
+      listeners.abort();
+      close();
+    }
+  };
+}
+
+// src/desktop/common.jsx
 var import_jsx_runtime = require("react/jsx-runtime");
 function Action({ children, ...props }) {
   return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_dsh_client_ui_primitives.Button, { variant: "outline", size: "sm", ...props, children });
@@ -75,9 +237,33 @@ function Confirm({ label, perform, t }) {
     /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Action, { onClick: () => arm(false), children: t("cancel") })
   ] });
 }
-function Composer({ label, placeholder, submit, t }) {
+function MentionMenu({ input, members, t, onInsert }) {
+  const id = (0, import_react.useId)();
+  const popup = (0, import_react.useRef)(null);
+  const picker = (0, import_react.useRef)(null);
+  const roster = (0, import_react.useRef)(members);
+  (0, import_react.useLayoutEffect)(() => {
+    roster.current = members;
+    picker.current?.refresh();
+  }, [members]);
+  (0, import_react.useLayoutEffect)(() => {
+    const controller = attachMentionPicker(input.current, popup.current, () => roster.current, t, onInsert);
+    picker.current = controller;
+    return () => {
+      controller.dispose();
+      picker.current = null;
+    };
+  }, [input, t, onInsert]);
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { ref: popup, className: "pod-mention-menu", hidden: true, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { id, role: "listbox", "aria-label": t("mentionRecipients") }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { role: "status", children: t("noMentions") })
+  ] });
+}
+function Composer({ label, placeholder, submit, t, members }) {
   const [draft, setDraft] = (0, import_react.useState)("");
   const [sending, setSending] = (0, import_react.useState)(false);
+  const input = (0, import_react.useRef)(null);
+  const id = (0, import_react.useId)();
   return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
     "form",
     {
@@ -93,11 +279,15 @@ function Composer({ label, placeholder, submit, t }) {
         }
       },
       children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: label }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", { htmlFor: id, children: label }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "pod-mention-field", children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
             "textarea",
             {
+              ref: input,
+              id,
+              "aria-autocomplete": members ? "list" : void 0,
+              "aria-haspopup": members ? "listbox" : void 0,
               value: draft,
               onChange: (e) => setDraft(e.target.value),
               rows: 2,
@@ -105,7 +295,8 @@ function Composer({ label, placeholder, submit, t }) {
               placeholder,
               disabled: sending
             }
-          )
+          ),
+          members && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MentionMenu, { input, members, t, onInsert: setDraft })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Action, { type: "submit", variant: "primary", disabled: sending || !draft.trim(), children: t("send") })
       ]
@@ -207,6 +398,7 @@ function Board({ state, posts, openMember, act, t }) {
       Composer,
       {
         t,
+        members: state.members,
         label: t("message"),
         placeholder: t("target"),
         submit: (text) => act({ op: "post", text, to: mentionedNames(text).length ? [] : ["coordinator"] })
@@ -805,6 +997,9 @@ var labels = {
   empty: ["No matching posts.", "\u6CA1\u6709\u7B26\u5408\u6761\u4EF6\u7684\u7559\u8A00\u3002"],
   posts: ["Shared posts", "\u5171\u4EAB\u7559\u8A00"],
   message: ["Post to the board", "\u516C\u5F00\u7559\u8A00"],
+  mentionRecipients: ["Mention a recipient", "\u9009\u62E9\u8981\u63D0\u53CA\u7684\u6536\u4EF6\u4EBA"],
+  mentionGroup: ["Group", "\u6210\u5458\u7EC4"],
+  noMentions: ["No matching recipients.", "\u6CA1\u6709\u5339\u914D\u7684\u6536\u4EF6\u4EBA\u3002"],
   direct: ["Direct message", "\u79C1\u4FE1"],
   send: ["Send", "\u53D1\u9001"],
   target: ["Message the coordinator or @mention a member", "\u53D1\u7ED9\u534F\u8C03\u8005\uFF0C\u6216 @ \u6307\u5B9A\u6210\u5458"],
@@ -844,7 +1039,10 @@ var dictionaries = Object.fromEntries(
 );
 
 // src/desktop/panel.css
-var panel_default = ".dsh-pod-panel {\n  --pod-ink: #eef6f7;\n  --pod-muted: #aec1cd;\n  --pod-line: #304957;\n  --pod-bg: #0d1e2b;\n  --pod-mint: #a6efce;\n  --pod-amber: #f2ce8c;\n  --dsw-alias-label-primary: var(--pod-ink);\n  --dsw-alias-label-tertiary: var(--pod-muted);\n  --dsw-alias-label-primary-foreground: #09241d;\n  --dsw-alias-button-primary-fill: var(--pod-mint);\n  --dsw-alias-button-primary-hover: #c6f8e2;\n  --dsw-alias-interactive-bg-hover: #203846;\n  --dsw-alias-interactive-bg-active: #294653;\n  --dsw-alias-bg-layer-1: #102634;\n  --dsw-alias-border-l4: var(--pod-line);\n  --dsw-alias-border-l3: #527083;\n  --dsw-alias-state-business-primary: var(--pod-mint);\n  box-sizing: border-box;\n  height: 100%;\n  width: 100%;\n  min-width: 0;\n  min-height: 0;\n  overflow: auto;\n  container-type: inline-size;\n  color-scheme: dark;\n  color: var(--pod-ink);\n  background: var(--pod-bg);\n  font-family: inherit;\n  font-size: 14px;\n  line-height: 1.55;\n  padding: 18px;\n  scrollbar-color: #466574 var(--pod-bg);\n  overflow-wrap: anywhere;\n}\n.dsh-pod-panel *,\n.dsh-pod-panel *::before,\n.dsh-pod-panel *::after {\n  box-sizing: border-box;\n}\n.dsh-pod-panel :focus-visible {\n  outline: 2px solid var(--pod-mint);\n  outline-offset: 2px;\n}\n.dsh-pod-panel ::selection {\n  color: #08251e;\n  background: var(--pod-mint);\n}\n.dsh-pod-panel :is(p, h2, h3, h4, pre) {\n  margin: 0;\n}\n.dsh-pod-panel h2 {\n  font-size: clamp(19px, 5cqi, 31px);\n  line-height: 1.21;\n  letter-spacing: -0.025em;\n  margin: 7px 0;\n  font-weight: 620;\n}\n.dsh-pod-panel h3 {\n  font-size: 21px;\n  color: var(--pod-ink);\n}\n.dsh-pod-panel h4 {\n  font-size: 14px;\n  margin-top: 8px;\n}\n.dsh-pod-panel :is(p, pre, code) {\n  white-space: pre-wrap;\n}\n.dsh-pod-panel :is(select, textarea) {\n  font: inherit;\n  font-size: 13px;\n  color: var(--pod-ink);\n  background: #102634;\n  border: 1px solid var(--pod-line);\n  border-radius: 6px;\n  padding: 5px 8px;\n  max-width: 100%;\n}\n.dsh-pod-panel textarea {\n  display: block;\n  width: 100%;\n  resize: vertical;\n  caret-color: var(--pod-mint);\n}\n.dsh-pod-panel textarea::placeholder {\n  color: var(--pod-muted);\n}\n.dsh-pod-panel :is(.pod-meta, .pod-byline, .pod-tools, .pod-actions, .pod-playback) {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  flex-wrap: wrap;\n}\n.dsh-pod-panel .pod-meta {\n  color: var(--pod-muted);\n  font-size: 12px;\n  gap: 12px;\n  font-variant-numeric: tabular-nums;\n}\n.dsh-pod-panel .pod-header {\n  margin-bottom: 14px;\n}\n.dsh-pod-panel [data-status='complete'],\n.dsh-pod-panel [data-status='active'],\n.dsh-pod-panel [data-role='coordinator'] {\n  color: var(--pod-mint);\n}\n.dsh-pod-panel [data-status='paused'],\n.dsh-pod-panel [data-status='approval'],\n.dsh-pod-panel [data-role='monitor'] {\n  color: var(--pod-amber);\n}\n.dsh-pod-panel [data-role='worker'] {\n  color: #96d4fa;\n}\n.dsh-pod-panel [data-role='verifier'] {\n  color: #cbbcf5;\n}\n.dsh-pod-panel .pod-header [data-status] {\n  font-weight: 650;\n}\n.dsh-pod-panel .pod-header [data-status]::before {\n  content: '';\n  display: inline-block;\n  width: 7px;\n  height: 7px;\n  border-radius: 50%;\n  margin-right: 5px;\n  background: currentColor;\n}\n.dsh-pod-panel .pod-nav {\n  display: flex;\n  gap: 2px;\n  border-bottom: 1px solid var(--pod-line);\n  margin: 10px 0 12px;\n}\n.dsh-pod-panel .pod-nav button {\n  border-radius: 0;\n  height: 36px;\n}\n.dsh-pod-panel .pod-nav [aria-current] {\n  box-shadow: inset 0 -2px var(--pod-mint);\n  color: var(--pod-mint);\n}\n.dsh-pod-panel .pod-tools {\n  margin: 9px 0;\n}\n.dsh-pod-panel .pod-tools > span:first-child {\n  flex: 1 1 120px;\n  min-width: 80px;\n}\n.dsh-pod-panel .pod-tools select {\n  min-width: 0;\n  max-width: 46%;\n}\n.dsh-pod-panel .pod-tools [aria-pressed='true'] {\n  color: var(--pod-mint);\n}\n.dsh-pod-panel .pod-feed {\n  max-height: clamp(220px, 46vh, 680px);\n  min-height: 80px;\n  overflow: auto;\n  scrollbar-gutter: stable;\n  padding-right: 6px;\n}\n.dsh-pod-panel .pod-post {\n  padding: 12px 0;\n  border-bottom: 1px solid var(--pod-line);\n}\n.dsh-pod-panel .pod-post p {\n  margin-top: 4px;\n  font-size: 14px;\n  line-height: 1.55;\n}\n.dsh-pod-panel .pod-byline {\n  font-size: 12px;\n  gap: 5px;\n  color: var(--pod-muted);\n}\n.dsh-pod-panel .pod-byline time {\n  margin-left: auto;\n  font-variant-numeric: tabular-nums;\n}\n.dsh-pod-panel .pod-name {\n  appearance: none;\n  border: 0;\n  background: none;\n  padding: 1px 0;\n  color: var(--pod-ink);\n  cursor: pointer;\n  font: inherit;\n  font-weight: 650;\n}\n.dsh-pod-panel .pod-name:hover {\n  text-decoration: underline;\n}\n.dsh-pod-panel :is(.pod-unread, .pod-muted) {\n  color: var(--pod-muted);\n  font-size: 12px;\n  padding: 8px 0;\n}\n.dsh-pod-panel .pod-compose {\n  display: grid;\n  justify-items: end;\n  gap: 6px;\n  margin-top: 12px;\n}\n.dsh-pod-panel .pod-compose label {\n  width: 100%;\n}\n.dsh-pod-panel .pod-compose label span {\n  display: block;\n  font-size: 12px;\n  color: var(--pod-muted);\n  margin-bottom: 4px;\n}\n.dsh-pod-panel .pod-directory {\n  display: grid;\n  gap: 3px;\n}\n.dsh-pod-panel .pod-member {\n  width: 100%;\n  display: grid;\n  grid-template-columns: 1fr auto;\n  align-items: center;\n  gap: 2px 12px;\n  padding: 10px 0;\n  font: inherit;\n  text-align: left;\n  border: 0;\n  border-bottom: 1px solid var(--pod-line);\n  background: transparent;\n  color: var(--pod-muted);\n  cursor: pointer;\n}\n.dsh-pod-panel .pod-member strong {\n  grid-column: 1;\n  grid-row: 1;\n  color: var(--pod-ink);\n  font-size: 15px;\n}\n.dsh-pod-panel .pod-member .pod-role {\n  grid-column: 2;\n  grid-row: 1;\n}\n.dsh-pod-panel .pod-member span {\n  font-size: 12px;\n}\n.dsh-pod-panel .pod-member :last-child {\n  text-align: right;\n}\n.dsh-pod-panel .pod-member:hover {\n  background: #162e3c;\n}\n.dsh-pod-panel .pod-detail {\n  display: grid;\n  gap: 9px;\n  justify-items: start;\n}\n.dsh-pod-panel .pod-detail > :is(form, article, details) {\n  width: 100%;\n}\n.dsh-pod-panel :is(.pod-result, .pod-traces) {\n  padding: 8px 0;\n  border-block: 1px solid var(--pod-line);\n}\n.dsh-pod-panel summary {\n  font-weight: 600;\n  cursor: pointer;\n}\n.dsh-pod-panel .pod-result summary {\n  color: var(--pod-mint);\n}\n.dsh-pod-panel details p {\n  margin-top: 8px;\n}\n.dsh-pod-panel :is(.pod-warning, .pod-request) {\n  color: var(--pod-amber);\n  padding: 10px;\n  background: #2a2a24;\n  border-radius: 6px;\n  margin: 7px 0;\n}\n.dsh-pod-panel .pod-request :is(textarea, pre, p, .pod-actions) {\n  margin-top: 6px;\n}\n.dsh-pod-panel .pod-graph svg {\n  display: block;\n  width: 100%;\n  max-height: 47vh;\n  fill: var(--pod-ink);\n}\n.dsh-pod-panel .pod-graph svg g[role='button'] {\n  cursor: pointer;\n}\n.dsh-pod-panel .pod-playback {\n  flex-wrap: nowrap;\n}\n.dsh-pod-panel .pod-playback input {\n  flex: 1;\n  width: 0;\n  accent-color: var(--pod-mint);\n}\n.dsh-pod-panel .pod-graph p {\n  margin: 8px 0;\n}\n.dsh-pod-panel footer {\n  margin-top: 14px;\n}\n@container (min-width: 650px) {\n  .dsh-pod-panel .pod-member {\n    grid-template-columns: minmax(100px, 1fr) 95px 100px 110px;\n    gap: 12px;\n  }\n  .dsh-pod-panel .pod-feed {\n    max-height: 54vh;\n  }\n}\n";
+var panel_default = ".dsh-pod-panel {\n  --pod-ink: #eef6f7;\n  --pod-muted: #aec1cd;\n  --pod-line: #304957;\n  --pod-bg: #0d1e2b;\n  --pod-mint: #a6efce;\n  --pod-amber: #f2ce8c;\n  --dsw-alias-label-primary: var(--pod-ink);\n  --dsw-alias-label-tertiary: var(--pod-muted);\n  --dsw-alias-label-primary-foreground: #09241d;\n  --dsw-alias-button-primary-fill: var(--pod-mint);\n  --dsw-alias-button-primary-hover: #c6f8e2;\n  --dsw-alias-interactive-bg-hover: #203846;\n  --dsw-alias-interactive-bg-active: #294653;\n  --dsw-alias-bg-layer-1: #102634;\n  --dsw-alias-border-l4: var(--pod-line);\n  --dsw-alias-border-l3: #527083;\n  --dsw-alias-state-business-primary: var(--pod-mint);\n  box-sizing: border-box;\n  height: 100%;\n  width: 100%;\n  min-width: 0;\n  min-height: 0;\n  overflow: auto;\n  container-type: inline-size;\n  color-scheme: dark;\n  color: var(--pod-ink);\n  background: var(--pod-bg);\n  font-family: inherit;\n  font-size: 14px;\n  line-height: 1.55;\n  padding: 18px;\n  scrollbar-color: #466574 var(--pod-bg);\n  overflow-wrap: anywhere;\n}\n.dsh-pod-panel *,\n.dsh-pod-panel *::before,\n.dsh-pod-panel *::after {\n  box-sizing: border-box;\n}\n.dsh-pod-panel :focus-visible {\n  outline: 2px solid var(--pod-mint);\n  outline-offset: 2px;\n}\n.dsh-pod-panel ::selection {\n  color: #08251e;\n  background: var(--pod-mint);\n}\n.dsh-pod-panel :is(p, h2, h3, h4, pre) {\n  margin: 0;\n}\n.dsh-pod-panel h2 {\n  font-size: clamp(19px, 5cqi, 31px);\n  line-height: 1.21;\n  letter-spacing: -0.025em;\n  margin: 7px 0;\n  font-weight: 620;\n}\n.dsh-pod-panel h3 {\n  font-size: 21px;\n  color: var(--pod-ink);\n}\n.dsh-pod-panel h4 {\n  font-size: 14px;\n  margin-top: 8px;\n}\n.dsh-pod-panel :is(p, pre, code) {\n  white-space: pre-wrap;\n}\n.dsh-pod-panel :is(select, textarea) {\n  font: inherit;\n  font-size: 13px;\n  color: var(--pod-ink);\n  background: #102634;\n  border: 1px solid var(--pod-line);\n  border-radius: 6px;\n  padding: 5px 8px;\n  max-width: 100%;\n}\n.dsh-pod-panel textarea {\n  display: block;\n  width: 100%;\n  resize: vertical;\n  caret-color: var(--pod-mint);\n}\n.dsh-pod-panel textarea::placeholder {\n  color: var(--pod-muted);\n}\n.dsh-pod-panel :is(.pod-meta, .pod-byline, .pod-tools, .pod-actions, .pod-playback) {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  flex-wrap: wrap;\n}\n.dsh-pod-panel .pod-meta {\n  color: var(--pod-muted);\n  font-size: 12px;\n  gap: 12px;\n  font-variant-numeric: tabular-nums;\n}\n.dsh-pod-panel .pod-header {\n  margin-bottom: 14px;\n}\n.dsh-pod-panel [data-status='complete'],\n.dsh-pod-panel [data-status='active'],\n.dsh-pod-panel [data-role='coordinator'] {\n  color: var(--pod-mint);\n}\n.dsh-pod-panel [data-status='paused'],\n.dsh-pod-panel [data-status='approval'],\n.dsh-pod-panel [data-role='monitor'] {\n  color: var(--pod-amber);\n}\n.dsh-pod-panel [data-role='worker'] {\n  color: #96d4fa;\n}\n.dsh-pod-panel [data-role='verifier'] {\n  color: #cbbcf5;\n}\n.dsh-pod-panel .pod-header [data-status] {\n  font-weight: 650;\n}\n.dsh-pod-panel .pod-header [data-status]::before {\n  content: '';\n  display: inline-block;\n  width: 7px;\n  height: 7px;\n  border-radius: 50%;\n  margin-right: 5px;\n  background: currentColor;\n}\n.dsh-pod-panel .pod-nav {\n  display: flex;\n  gap: 2px;\n  border-bottom: 1px solid var(--pod-line);\n  margin: 10px 0 12px;\n}\n.dsh-pod-panel .pod-nav button {\n  border-radius: 0;\n  height: 36px;\n}\n.dsh-pod-panel .pod-nav [aria-current] {\n  box-shadow: inset 0 -2px var(--pod-mint);\n  color: var(--pod-mint);\n}\n.dsh-pod-panel .pod-tools {\n  margin: 9px 0;\n}\n.dsh-pod-panel .pod-tools > span:first-child {\n  flex: 1 1 120px;\n  min-width: 80px;\n}\n.dsh-pod-panel .pod-tools select {\n  min-width: 0;\n  max-width: 46%;\n}\n.dsh-pod-panel .pod-tools [aria-pressed='true'] {\n  color: var(--pod-mint);\n}\n.dsh-pod-panel .pod-feed {\n  max-height: clamp(220px, 46vh, 680px);\n  min-height: 80px;\n  overflow: auto;\n  scrollbar-gutter: stable;\n  padding-right: 6px;\n}\n.dsh-pod-panel .pod-post {\n  padding: 12px 0;\n  border-bottom: 1px solid var(--pod-line);\n}\n.dsh-pod-panel .pod-post p {\n  margin-top: 4px;\n  font-size: 14px;\n  line-height: 1.55;\n}\n.dsh-pod-panel .pod-byline {\n  font-size: 12px;\n  gap: 5px;\n  color: var(--pod-muted);\n}\n.dsh-pod-panel .pod-byline time {\n  margin-left: auto;\n  font-variant-numeric: tabular-nums;\n}\n.dsh-pod-panel .pod-name {\n  appearance: none;\n  border: 0;\n  background: none;\n  padding: 1px 0;\n  color: var(--pod-ink);\n  cursor: pointer;\n  font: inherit;\n  font-weight: 650;\n}\n.dsh-pod-panel .pod-name:hover {\n  text-decoration: underline;\n}\n.dsh-pod-panel :is(.pod-unread, .pod-muted) {\n  color: var(--pod-muted);\n  font-size: 12px;\n  padding: 8px 0;\n}\n.dsh-pod-panel .pod-compose {\n  display: grid;\n  justify-items: end;\n  gap: 6px;\n  margin-top: 12px;\n}\n.dsh-pod-panel .pod-compose label {\n  width: 100%;\n  font-size: 12px;\n  color: var(--pod-muted);\n}\n.dsh-pod-panel .pod-directory {\n  display: grid;\n  gap: 3px;\n}\n.dsh-pod-panel .pod-member {\n  width: 100%;\n  display: grid;\n  grid-template-columns: 1fr auto;\n  align-items: center;\n  gap: 2px 12px;\n  padding: 10px 0;\n  font: inherit;\n  text-align: left;\n  border: 0;\n  border-bottom: 1px solid var(--pod-line);\n  background: transparent;\n  color: var(--pod-muted);\n  cursor: pointer;\n}\n.dsh-pod-panel .pod-member strong {\n  grid-column: 1;\n  grid-row: 1;\n  color: var(--pod-ink);\n  font-size: 15px;\n}\n.dsh-pod-panel .pod-member .pod-role {\n  grid-column: 2;\n  grid-row: 1;\n}\n.dsh-pod-panel .pod-member span {\n  font-size: 12px;\n}\n.dsh-pod-panel .pod-member :last-child {\n  text-align: right;\n}\n.dsh-pod-panel .pod-member:hover {\n  background: #162e3c;\n}\n.dsh-pod-panel .pod-detail {\n  display: grid;\n  gap: 9px;\n  justify-items: start;\n}\n.dsh-pod-panel .pod-detail > :is(form, article, details) {\n  width: 100%;\n}\n.dsh-pod-panel :is(.pod-result, .pod-traces) {\n  padding: 8px 0;\n  border-block: 1px solid var(--pod-line);\n}\n.dsh-pod-panel summary {\n  font-weight: 600;\n  cursor: pointer;\n}\n.dsh-pod-panel .pod-result summary {\n  color: var(--pod-mint);\n}\n.dsh-pod-panel details p {\n  margin-top: 8px;\n}\n.dsh-pod-panel :is(.pod-warning, .pod-request) {\n  color: var(--pod-amber);\n  padding: 10px;\n  background: #2a2a24;\n  border-radius: 6px;\n  margin: 7px 0;\n}\n.dsh-pod-panel .pod-request :is(textarea, pre, p, .pod-actions) {\n  margin-top: 6px;\n}\n.dsh-pod-panel .pod-graph svg {\n  display: block;\n  width: 100%;\n  max-height: 47vh;\n  fill: var(--pod-ink);\n}\n.dsh-pod-panel .pod-graph svg g[role='button'] {\n  cursor: pointer;\n}\n.dsh-pod-panel .pod-playback {\n  flex-wrap: nowrap;\n}\n.dsh-pod-panel .pod-playback input {\n  flex: 1;\n  width: 0;\n  accent-color: var(--pod-mint);\n}\n.dsh-pod-panel .pod-graph p {\n  margin: 8px 0;\n}\n.dsh-pod-panel footer {\n  margin-top: 14px;\n}\n@container (min-width: 650px) {\n  .dsh-pod-panel .pod-member {\n    grid-template-columns: minmax(100px, 1fr) 95px 100px 110px;\n    gap: 12px;\n  }\n  .dsh-pod-panel .pod-feed {\n    max-height: 54vh;\n  }\n}\n";
+
+// src/web/mentions.css
+var mentions_default = ".pod-mention-field {\n  position: relative;\n  width: 100%;\n  min-width: 0;\n}\n.pod-mention-menu {\n  position: absolute;\n  z-index: 3;\n  inset-inline: 0;\n  bottom: calc(100% + 5px);\n  padding: 3px;\n  color: #eef6f7;\n  background: #102634;\n  border: 1px solid #527083;\n  border-radius: 6px;\n  font-size: 13px;\n  line-height: 1.4;\n}\n.pod-mention-menu[hidden],\n.pod-mention-menu [hidden] {\n  display: none;\n}\n.pod-mention-menu [role='listbox'] {\n  position: relative;\n  max-height: min(210px, 32vh);\n  overflow-y: auto;\n  overscroll-behavior: contain;\n}\n.pod-mention-menu [role='option'] {\n  appearance: none;\n  width: 100%;\n  border: 0;\n  background: transparent;\n  color: inherit;\n  font: inherit;\n  text-align: start;\n  display: flex;\n  align-items: baseline;\n  justify-content: space-between;\n  flex-wrap: wrap;\n  gap: 2px 10px;\n  padding: 7px 9px;\n  border-radius: 4px;\n  cursor: pointer;\n  overflow-wrap: anywhere;\n}\n.pod-mention-menu [role='option']:hover {\n  background: #203846;\n}\n.pod-mention-menu [aria-selected='true'] {\n  background: #294653;\n  color: #a6efce;\n}\n.pod-mention-menu small,\n.pod-mention-menu [role='status'] {\n  font-size: 12px;\n  color: #aec1cd;\n}\n.pod-mention-menu [role='status'] {\n  padding: 7px 9px;\n}\n";
 
 // src/desktop/index.jsx
 var import_jsx_runtime6 = require("react/jsx-runtime");
@@ -874,7 +1072,7 @@ function apply(ctx) {
   const t = ctx.locale.bind(kind);
   ctx.effect(() => {
     const sheet = document.createElement("style");
-    sheet.textContent = panel_default;
+    sheet.textContent = panel_default + "\n" + mentions_default;
     document.head.append(sheet);
     return () => sheet.remove();
   }, "dsh-pod panel styles");

@@ -86,7 +86,7 @@ try {
   assert.equal(initial.status, 200)
   let state = applyBatch(null, await initial.json())
   const control = await watch(
-    { action: { op: 'post', text: 'Native board check', to: [], private: false } },
+    { action: { op: 'post', text: 'Native board check @verifier', to: [], private: false } },
     undefined,
     'control',
   )
@@ -101,7 +101,7 @@ try {
   }
   assert.ok(done)
   assert.equal(state.run.status, 'complete')
-  assert.ok(state.posts.some((p) => p.text === 'Native board check'))
+  assert.deepEqual(state.posts.find((p) => p.text === 'Native board check @verifier')?.to, ['verifier'])
   assert.ok(state.posts.some((p) => p.kind === 'verified'))
   assert.ok(!existsSync(join(process.env.DSH_POD_HOME, 'runs', runId, 'board.url')))
   const installed = JSON.parse(readFileSync(join(directory, 'node_modules/dsh-pod/package.json')))

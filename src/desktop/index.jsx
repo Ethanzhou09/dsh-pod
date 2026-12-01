@@ -1,6 +1,7 @@
 import { Panel } from './Panel.jsx'
 import { dictionaries } from './locale.js'
 import style from './panel.css'
+import mentionStyle from '../web/mentions.css'
 
 const kind = 'dsh-pod'
 const commandResult = /^DSH Pod · War room · ([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/
@@ -28,7 +29,7 @@ export function apply(ctx) {
   const t = ctx.locale.bind(kind)
   ctx.effect(() => {
     const sheet = document.createElement('style')
-    sheet.textContent = style
+    sheet.textContent = style + '\n' + mentionStyle
     document.head.append(sheet)
     return () => sheet.remove()
   }, 'dsh-pod panel styles')

@@ -20,5 +20,5 @@ export function reduceEvent(state, event) {
 }
 
 export function mentionedNames(text) {
-  return [...text.matchAll(/(?<![A-Za-z0-9_.+-])@([a-z][a-z0-9-]*)\b/g)].map((match) => match[1])
+  return [...text.matchAll(/(?<![A-Za-z0-9_.+-])[@＠]([a-z][a-z0-9-]*)(?![\w-])/g)].map((match) => match[1])
 }

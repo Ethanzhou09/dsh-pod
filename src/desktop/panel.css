@@ -208,12 +208,8 @@
 }
 .dsh-pod-panel .pod-compose label {
   width: 100%;
-}
-.dsh-pod-panel .pod-compose label span {
-  display: block;
   font-size: 12px;
   color: var(--pod-muted);
-  margin-bottom: 4px;
 }
 .dsh-pod-panel .pod-directory {
   display: grid;

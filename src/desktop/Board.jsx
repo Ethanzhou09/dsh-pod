@@ -68,6 +68,7 @@ export function Board({ state, posts, openMember, act, t }) {
       {state.run.status === 'active' && (
         <Composer
           t={t}
+          members={state.members}
           label={t('message')}
           placeholder={t('target')}
           submit={(text) => act({ op: 'post', text, to: mentionedNames(text).length ? [] : ['coordinator'] })}

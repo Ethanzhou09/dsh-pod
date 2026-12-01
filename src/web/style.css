@@ -200,7 +200,6 @@ main {
   align-items: start;
   border: 1px solid var(--line);
   border-radius: 12px;
-  overflow: hidden;
   background: var(--panel);
 }
 .roster,
@@ -412,7 +411,11 @@ nav button:hover {
   align-items: end;
   gap: 8px;
 }
-.compose-row textarea {
+#message {
+  display: block;
+  width: 100%;
+}
+.compose-row .pod-mention-field, .compose-row textarea {
   flex: 1;
   font-size: 13px;
   min-height: 36px;
@@ -477,7 +480,7 @@ label {
   height: auto;
 }
 .diagram text {
-  font-family: 'DM Sans', sans-serif;
+  font-family: inherit;
   fill: var(--ink);
 }
 .diagram g[role='button'] {
@@ -598,6 +601,7 @@ details summary {
   }
   .workspace {
     border-right: 0;
+    border-radius: 0 11px 11px 0;
   }
 }
 @media (max-width: 700px) {
@@ -633,6 +637,7 @@ details summary {
   }
   .workspace {
     border: 0;
+    border-radius: 11px;
   }
   nav {
     height: 48px;

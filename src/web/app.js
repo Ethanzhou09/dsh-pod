@@ -1,5 +1,7 @@
 import { reduceEvent, mentionedNames } from '/state.js'
 import { drawGraph } from '/graph.js'
+import { attachMentionPicker } from '/mentions.js'
+import { dictionaries } from '/locale.js'
 
 const $ = (id) => document.getElementById(id)
 const token = location.hash.slice(1) || sessionStorage.getItem('pod-token')
@@ -17,6 +19,7 @@ let state,
   pageSize = 80,
   feedKey,
   graphKey
+const mentions = attachMentionPicker($('message'), $('mention-menu'), () => state?.members ?? {}, (key) => dictionaries.en[key])
 const icons = {
   coordinator: '<path d="m4 15 3-9 5 5 5-5 3 9M5 18h14"/>',
   verifier: '<path d="m12 3 7 3v5c0 4-3 8-7 10-4-2-7-6-7-10V6Z"/><path d="m8 11 3 3 5-6"/>',
@@ -287,6 +290,7 @@ function render() {
     el('p', '', run.result || last?.text || 'Waiting for the first post.'),
   )
   $('composer').hidden = run.status !== 'active' || state.archive
+  mentions.refresh()
   if ($('detail').open && focused) updateMember()
 }
 function queueRender() {
@@ -397,6 +401,7 @@ async function sendForm(event, direct) {
   try {
     await control({ op: 'post', to: targets, text: value, private: direct })
     input.value = ''
+    if (!direct) mentions.refresh()
     showNotice('')
   } catch (error) {
     showNotice(error.message)
