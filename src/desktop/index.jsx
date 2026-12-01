@@ -1,10 +1,11 @@
 import { Panel } from './Panel.jsx'
+import { Action } from './common.jsx'
 import { dictionaries } from './locale.js'
 import style from './panel.css'
 import mentionStyle from '../web/mentions.css'
 
 const kind = 'dsh-pod'
-const commandResult = /^DSH Pod · War room · ([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/
+const commandResult = /^DSH Pod · (Mission|War room) · ([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/
 export const inject = ['commandUi', 'locale', 'sidebarRight', 'sidebarRightTabs', 'slots']
 
 function PodIcon() {
@@ -21,6 +22,25 @@ function PodIcon() {
       <path d="M3 11c4 .3 6-1 9-4 3 3 5 4.3 9 4-1 5-4 7-9 7s-8-2-9-7Z" />
       <path d="M8 12c1 1 2.3 1.5 4 1.5s3-.5 4-1.5" />
     </svg>
+  )
+}
+
+function PodCommand({ node, openBoard, t }) {
+  const result = node.outcome
+  const match = result?.kind === 'success' && commandResult.exec(result.text ?? '')
+  if (match)
+    return (
+      <Action onClick={() => openBoard(match[2])}>
+        <PodIcon />
+        {t('openBoard')}
+      </Action>
+    )
+  if (!result?.text) return <code>/pod</code>
+  return (
+    <details open={result.kind === 'error'}>
+      <summary>/pod {node.args}</summary>
+      <p style={{ whiteSpace: 'pre-wrap' }}>{result.text}</p>
+    </details>
   )
 }
 
@@ -73,9 +93,21 @@ export function apply(ctx) {
       Panel,
     ),
   )
+  const openBoard = (sessionId, runId) => ctx.sidebarRight.openTabIn(sessionId, kind, { params: { runId } })
+  ctx.slots.inject('conversation.chat.commandview', () =>
+    ctx.slots.register(
+      {
+        name: 'conversation.chat.commandview',
+        key: 'pod',
+        locale: kind,
+        inject: (sessionId) => ({ openBoard: (runId) => openBoard(sessionId, runId) }),
+      },
+      PodCommand,
+    ),
+  )
   ctx.on('command/executed', (sessionId, command, result) => {
     if (command !== 'pod' || result.kind !== 'success' || typeof result.text !== 'string') return
     const match = commandResult.exec(result.text)
-    if (match) ctx.sidebarRight.openTabIn(sessionId, kind, { params: { runId: match[1] } })
+    if (match?.[1] === 'War room') openBoard(sessionId, match[2])
   })
 }

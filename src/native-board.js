@@ -9,7 +9,7 @@ import { emptyState, readJournal, reduceEvent } from './journal.js'
 const historySize = 256
 const runIdPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/
 
-// Only this conversation's last run may be restored or controlled.
+// A conversation can read its own archived runs. Its bookmark selects the latest one.
 function bookmark(home, sessionId) {
   return join(home, 'sessions', createHash('sha256').update(sessionId).digest('hex'))
 }
@@ -22,13 +22,12 @@ export function rememberRoom(home, sessionId, room) {
   renameSync(temp, target)
 }
 
-export function restoreRoom(home, sessionId) {
+export function restoreRoom(home, sessionId, runId) {
   try {
-    const id = readFileSync(bookmark(home, sessionId), 'utf8')
-    if (!runIdPattern.test(id)) throw new Error('Invalid saved mission')
+    const id = runId ?? readFileSync(bookmark(home, sessionId), 'utf8')
+    if (typeof id !== 'string' || !runIdPattern.test(id)) throw new Error('Invalid saved mission')
     const state = readJournal(join(home, 'runs', id, 'events.ndjson')).reduce(reduceEvent, emptyState())
-    if (state.run.sessionId !== sessionId || state.run.id !== id)
-      throw new Error('Mission does not belong to this session')
+    if (state.run.sessionId !== sessionId || state.run.id !== id) return undefined
     if (state.run.status === 'active') state.run.status = 'interrupted'
     return { state }
   } catch (error) {
@@ -88,6 +87,7 @@ export class NativeBoard {
 
   close() {
     this.#closed.abort()
+    this.chat?.close()
     this.room.off?.('change', this.#record)
     this.detach?.()
     this.room.close?.()
@@ -115,7 +115,7 @@ export function registerBoardRoutes(ctx, boardFor) {
             payload.sessionId.length > 512
           )
             throw new Error('Invalid conversation')
-          const board = boardFor(payload.sessionId)
+          const board = boardFor(payload.sessionId, method === 'watch' ? payload.runId : undefined)
           if (!board) throw new Error('Start a mission with /pod demo or /pod <mission>.')
           if (payload.runId && payload.runId !== board.room.state.run.id)
             throw new Error('This mission has been replaced. Open /pod board.')

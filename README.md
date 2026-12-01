@@ -10,7 +10,11 @@ Run DeepSeek Harness, Pi and Antigravity CLI in one local team. Start a mission 
 
 1. Open **Plugins → Add plugin** in the DeepSeek Harness desktop app. Enter `github:Ethanzhou09/dsh-pod` and install it.
 2. Enable **dsh-pod** in the install result. If Harness asks for a restart, save your work and restart the app.
-3. Open a conversation in your project workspace and enter **`/pod demo`**. The war room opens in the conversation’s right sidebar. Select a member to see its assignment and messages. Run `/pod board` to reopen it.
+3. Open a project conversation and enter **`/pod demo`**. The coordinator reports assignments, verification and the final result in the main chat. Select **Open war room** in the conversation to inspect the team’s board, members and handoffs in the right sidebar.
+
+While a mission is active, type an ordinary message such as “Who is reviewing the fix?” or “Prioritize the empty-input case.” It goes to that mission’s coordinator. You can answer a single pending coordinator question here. Worker questions and tool approvals are available in the war room. Attach a file or image, or provide its workspace path. The coordinator receives the host’s read-only path for an attachment. After completion or stop, ordinary messages go back to Harness with the conversation history intact. Each mission’s chat button reopens its own board.
+
+![The coordinator answers an ordinary follow-up in the native chat beside the shared board](docs/images/main-conversation.png)
 
 The desktop war room uses a Harness sidebar tab and UI primitives. Updates, messages and approvals travel over the existing authenticated host connection. Each conversation reuses one tab and receives ordered incremental events while work is running.
 

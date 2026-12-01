@@ -1,6 +1,7 @@
 // Register the same vocabulary with the Harness locale service used by the surrounding sidebar.
 const labels = {
   title: ['Pod war room', '鲸群战情室'],
+  openBoard: ['Open war room', '打开鲸群战情室'],
   guide: ['Follow the team in this conversation', '查看当前会话里的鲸群协作'],
   board: ['Message board', '留言板'],
   members: ['Members', '成员'],

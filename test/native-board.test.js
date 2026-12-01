@@ -31,8 +31,7 @@ test('native control, ordered updates, stale actions and session-scoped archives
         },
       },
       on(event, fn) {
-        assert.equal(event, 'dispose')
-        dispose = fn
+        if (event === 'dispose') dispose = fn
       },
     })
   }
@@ -45,7 +44,7 @@ test('native control, ordered updates, stale actions and session-scoped archives
     rmSync(home, { recursive: true, force: true })
   })
   const execute = (sessionId, rawInput) =>
-    handler({ agent: { session: { id: sessionId, header: { cwd: home } } }, rawInput })
+    handler({ agent: { followup() {}, session: { id: sessionId, header: { cwd: home } } }, rawInput })
   const call = async (method, payload, signal = AbortSignal.timeout(3000)) => {
     const path = '/api/dsh-pod/' + method
     const response = await routes.get(path)(
@@ -104,7 +103,8 @@ test('native control, ordered updates, stale actions and session-scoped archives
   const next = execute('first', 'demo')
   assert.equal(next.kind, 'success')
   assert.ok(!next.text.includes(runId))
-  assert.equal((await call('watch', { runId })).ok, false)
+  assert.equal((await call('watch', { runId })).value.snapshot.archive, true)
+  assert.equal((await call('control', { runId, action: { op: 'stop' } })).ok, false)
 })
 
 test('native watch sleeps while idle, releases on close and resets a cursor outside retained history', async () => {

@@ -63,9 +63,15 @@ try {
   assert.ok(row?.inject.includes('@deepseek-ai/dsh-client-ui-sidebar-right'))
   assert.ok(row.inject.includes('@deepseek-ai/dsh-client-ui-primitives'))
   handle = await ctx.agents.create({ sessionId: 'pod-test', meta: { cwd: root } })
+  // There is deliberately no adapter for this route. Only locally relayed pod replies can succeed.
+  handle.agent.model.select({ provider: 'pod-offline', model: 'fixture' })
   const command = async (line) =>
     (await ctx.commands.execute(handle.agent, '/pod ' + line, [], AbortSignal.timeout(12000))).result
   assert.equal((await command('demo')).kind, 'success')
+  handle.agent.followup({
+    id: 'pod-follow-up', role: 'user', source: { kind: 'user' },
+    content: [{ type: 'text', text: 'Check the edge cases too.' }],
+  })
   const board = await command('board')
   const runId = board.text.split(' · ').at(-1)
   assert.match(runId, /^[\da-f-]{36}$/)
@@ -103,6 +109,35 @@ try {
   assert.equal(state.run.status, 'complete')
   assert.deepEqual(state.posts.find((p) => p.text === 'Native board check @verifier')?.to, ['verifier'])
   assert.ok(state.posts.some((p) => p.kind === 'verified'))
+  assert.ok(state.posts.some(p => p.kind === 'conversation' && p.private && p.text === 'Check the edge cases too.'))
+  await delay(50)
+  await handle.agent.whenIdle()
+  const replies = handle.agent.session.deriveMessages()
+    .filter(m => m.role === 'assistant')
+    .map(m => m.content.map(b => b.text).join(''))
+  assert.ok(replies.some(text => text.includes('The pod has started')), JSON.stringify(replies))
+  assert.ok(replies.some(text => text.includes('@indexer')))
+  assert.ok(replies.some(text => text.includes(state.run.result)))
+  // A fresh human prompt after completion must reach the original model route.
+  let ordinaryCalls = 0
+  const off = ctx.on('llm/stream', (request, next) => {
+    if (request.sessionId !== 'pod-test' || request.purpose) return next()
+    ordinaryCalls++
+    return (async function* () {
+      yield { type: 'block-start', index: 0, blockType: 'text' }
+      yield { type: 'text-delta', index: 0, text: 'ordinary conversation' }
+      yield { type: 'block-end', index: 0, block: { type: 'text', text: 'ordinary conversation' } }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    })()
+  })
+  try {
+    handle.agent.followup({ id: 'after-pod', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Next topic.' }] })
+    await handle.agent.whenIdle()
+    assert.equal(ordinaryCalls, 1)
+    assert.equal(handle.agent.session.deriveMessages().at(-1).content[0].text, 'ordinary conversation')
+  } finally {
+    off()
+  }
   assert.ok(!existsSync(join(process.env.DSH_POD_HOME, 'runs', runId, 'board.url')))
   const installed = JSON.parse(readFileSync(join(directory, 'node_modules/dsh-pod/package.json')))
   console.log(

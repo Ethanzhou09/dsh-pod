@@ -105,8 +105,10 @@ export class Room extends EventEmitter {
     if (this.state.run.status !== 'active') throw new Error('This mission has ended')
     if (typeof text !== 'string' || !text.trim() || text.length > 64_000)
       throw new Error('Message must contain 1–64000 characters')
-    const recipients = direct ? to.map((id) => this.member(id).id) : this.recipients(from, to, text)
-    if (direct && recipients.some((id) => this.member(id).status === 'retired' || id === 'monitor'))
+    const recipients = direct
+      ? to.map(id => id === 'user' && from === 'coordinator' ? id : this.member(id).id)
+      : this.recipients(from, to, text)
+    if (direct && recipients.some((id) => id !== 'user' && (this.member(id).status === 'retired' || id === 'monitor')))
       throw new Error('This member cannot receive direct messages')
     const post = {
       n: this.state.posts.length + 1,
@@ -286,7 +288,11 @@ export class Room extends EventEmitter {
       })
       return
     }
-    if (op === 'post') return this.post(member.id, action.to || [], text)
+    if (op === 'post') {
+      if (this.state.run.sessionId && member.id === 'coordinator' && action.to?.length === 1 && action.to[0] === 'user')
+        return this.post(member.id, ['user'], text, { private: true, wake: false, kind: 'reply' })
+      return this.post(member.id, action.to || [], text)
+    }
     if (op === 'spawn') return this.spawnWorkers(action)
     if (op === 'switch') return this.switchMember(id, action)
     if (op === 'retire') return this.retire(id)

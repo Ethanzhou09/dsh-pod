@@ -1,23 +1,36 @@
 import { startRoom, status } from './service.js'
 import { enableCliAttach } from './cli-attach.js'
 import { podHome } from './config.js'
+import { PodConversation, registerConversation } from './conversation.js'
 import { NativeBoard, registerBoardRoutes, rememberRoom, restoreRoom } from './native-board.js'
 
 export const name = 'dsh-pod'
-export const inject = ['commands', 'connection']
+export const inject = ['commands', 'connection', 'llm', 'attachments']
 const help =
   '/pod <mission> · /pod solo <task> · /pod demo · /pod board · /pod status · /pod tell @member <message> · /pod stop'
 
 export function apply(ctx) {
   const sessions = new Map()
   const home = podHome()
-  const boardFor = (id) => {
+  const boardFor = (id, runId) => {
     if (!sessions.has(id)) {
       const room = restoreRoom(home, id)
       if (room) sessions.set(id, new NativeBoard(room))
     }
-    return sessions.get(id)
+    const current = sessions.get(id)
+    if (runId && current?.room.state.run.id !== runId) {
+      const archive = restoreRoom(home, id, runId)
+      return archive && new NativeBoard(archive)
+    }
+    return current
   }
+  registerConversation(ctx, (id) => sessions.get(id)?.chat)
+  ctx.on('agent/disposed', ({ agent }) => {
+    const board = sessions.get(agent.session.id)
+    if (board?.chat?.agent !== agent) return
+    sessions.delete(agent.session.id)
+    board.close()
+  })
   ctx.on('dispose', () => {
     for (const board of sessions.values()) board.close()
     sessions.clear()
@@ -53,9 +66,10 @@ export function apply(ctx) {
           return { kind: 'success', text: 'Sent to the coordinator.' }
         }
         if (!header?.cwd) throw new Error('Open a workspace session before starting a pod.')
+        const selection = agent.model?.current() ?? agent.options
         const hostModel =
-          agent.options?.provider && agent.options.model
-            ? JSON.stringify([agent.options.provider, agent.options.model])
+          selection?.provider && selection.model
+            ? JSON.stringify([selection.provider, selection.model])
             : undefined
         const solo = /^solo(?:\s|$)/.test(input)
         room = startRoom({
@@ -67,18 +81,23 @@ export function apply(ctx) {
           demo: input === 'demo',
           sessionId: id,
         })
-        let detach
+        let board
         try {
-          detach = enableCliAttach(room)
+          board = new NativeBoard(room, enableCliAttach(room))
+          board.chat = new PodConversation(room, agent, ctx.attachments)
+          current?.chat?.flush()
+          sessions.set(id, board)
+          board.chat.start()
           rememberRoom(home, id, room)
         } catch (error) {
-          detach?.()
-          room.close()
+          if (current) sessions.set(id, current)
+          else sessions.delete(id)
+          if (board) board.close()
+          else room.close()
           throw error
         }
         current?.close()
-        sessions.set(id, new NativeBoard(room, detach))
-        return openBoard(room)
+        return { kind: 'success', text: 'DSH Pod · Mission · ' + room.state.run.id }
       } catch (error) {
         return { kind: 'error', text: error.message }
       }

@@ -35,6 +35,16 @@ function make(t, runner, overrides = {}) {
   return room
 }
 const wait = async () => '{"actions":[]}'
+test('a coordinator reply in the desktop conversation can name a worker without waking it or publishing the reply', async (t) => {
+  const room = make(t, wait)
+  room.emitData('run', { sessionId: 'chat' })
+  await room.spawnWorkers({ id: 'scout', brief: 'Inspect the fixture' })
+  const p = room.act(room.member('coordinator'), { op: 'post', to: ['user'], text: 'Ask @scout later' })
+  assert.deepEqual(p.to, ['user'])
+  assert.equal(p.private, true)
+  assert.equal(p.kind, 'reply')
+  assert.doesNotMatch(buildPrompt(room, room.member('scout'), []), /Ask @scout later/)
+})
 test('mixed team hands a defect back, verifies the fix and records the final result', async (t) => {
   const room = make(t, demoRunner(4))
   await until(() => room.state.run.status === 'complete')

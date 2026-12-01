@@ -70,11 +70,15 @@ export function buildPrompt(room, member, inbox) {
     if (p.private && !p.to.includes(member.id)) continue
     if (!inbox.includes(p)) recent.push(p)
   }
-  const format = (p) => ({ n: p.n, from: p.from, to: p.to, text: p.text.slice(0, 9000) })
+  const format = (p) => ({ n: p.n, from: p.from, to: p.to, kind: p.kind, text: p.text.slice(0, 9000) })
   const warm = room.sessions?.get(member.id)
+  const conversationGuide = member.role === 'coordinator' && run.sessionId
+    ? 'You are the coordinator in the main Harness conversation. Answer operator questions and acknowledge changed priorities with a post to ["user"]. A conversation message is a follow-up, not a new mission. Discuss assignments, blockers and evidence from the board.'
+    : ''
   if (warm && !warm.closed) {
     return (
       'Continue your existing board assignment. Return one JSON object with an actions array.\n' +
+      (conversationGuide && conversationGuide + '\n') +
       JSON.stringify({
         mission: run.task,
         you: member.id,
@@ -89,6 +93,7 @@ export function buildPrompt(room, member, inbox) {
     'Return exactly one JSON object {"actions":[...]} as your final answer. An empty actions array sleeps until mentioned. All public messages are visible. Use post to ask another member, hand off a result, or request a fix.',
     'Post: {"op":"post","to":["member-or-group"],"text":"evidence or question"}. Mention all to broadcast. Never send acknowledgements that need no action. Use {"op":"ask","text":"question"} when a decision needs the human operator.',
   ]
+  if (conversationGuide) instructions.push(conversationGuide)
   if (member.role === 'coordinator')
     instructions.push(
       'Before delegating, decide if there is meaningful independent work. For a small question or single straightforward read-only check, use your own tools and return {"op":"answer","text":"the answer"}. Do this only when the user did not request multiple agents or independent verification. For a team mission, split independent work into named non-overlapping briefs. Pick agents only from the allowed adapter list. Create the smallest useful team. The verifier and idle monitor already exist. For single-piece work create one worker. Delegate implementation for team missions.',

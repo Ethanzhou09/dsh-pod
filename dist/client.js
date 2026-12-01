@@ -965,6 +965,7 @@ function Panel({ sessionId, useTabInfo, request, t }) {
 // src/desktop/locale.js
 var labels = {
   title: ["Pod war room", "\u9CB8\u7FA4\u6218\u60C5\u5BA4"],
+  openBoard: ["Open war room", "\u6253\u5F00\u9CB8\u7FA4\u6218\u60C5\u5BA4"],
   guide: ["Follow the team in this conversation", "\u67E5\u770B\u5F53\u524D\u4F1A\u8BDD\u91CC\u7684\u9CB8\u7FA4\u534F\u4F5C"],
   board: ["Message board", "\u7559\u8A00\u677F"],
   members: ["Members", "\u6210\u5458"],
@@ -1047,7 +1048,7 @@ var mentions_default = ".pod-mention-field {\n  position: relative;\n  width: 10
 // src/desktop/index.jsx
 var import_jsx_runtime6 = require("react/jsx-runtime");
 var kind = "dsh-pod";
-var commandResult = /^DSH Pod · War room · ([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/;
+var commandResult = /^DSH Pod · (Mission|War room) · ([\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})$/;
 var inject = ["commandUi", "locale", "sidebarRight", "sidebarRightTabs", "slots"];
 function PodIcon() {
   return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(
@@ -1066,6 +1067,23 @@ function PodIcon() {
       ]
     }
   );
+}
+function PodCommand({ node, openBoard, t }) {
+  const result = node.outcome;
+  const match = result?.kind === "success" && commandResult.exec(result.text ?? "");
+  if (match)
+    return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Action, { onClick: () => openBoard(match[2]), children: [
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(PodIcon, {}),
+      t("openBoard")
+    ] });
+  if (!result?.text) return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("code", { children: "/pod" });
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("details", { open: result.kind === "error", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("summary", { children: [
+      "/pod ",
+      node.args
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { style: { whiteSpace: "pre-wrap" }, children: result.text })
+  ] });
 }
 function apply(ctx) {
   ctx.effect(() => ctx.locale.register(kind, dictionaries), "dsh-pod labels");
@@ -1116,10 +1134,23 @@ function apply(ctx) {
       Panel
     )
   );
+  const openBoard = (sessionId, runId) => ctx.sidebarRight.openTabIn(sessionId, kind, { params: { runId } });
+  ctx.slots.inject(
+    "conversation.chat.commandview",
+    () => ctx.slots.register(
+      {
+        name: "conversation.chat.commandview",
+        key: "pod",
+        locale: kind,
+        inject: (sessionId) => ({ openBoard: (runId) => openBoard(sessionId, runId) })
+      },
+      PodCommand
+    )
+  );
   ctx.on("command/executed", (sessionId, command, result) => {
     if (command !== "pod" || result.kind !== "success" || typeof result.text !== "string") return;
     const match = commandResult.exec(result.text);
-    if (match) ctx.sidebarRight.openTabIn(sessionId, kind, { params: { runId: match[1] } });
+    if (match?.[1] === "War room") openBoard(sessionId, match[2]);
   });
 }
 return module.exports; } });
