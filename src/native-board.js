@@ -65,7 +65,9 @@ export class NativeBoard {
       }
     }
     const done = settled()
+    // Restoring a journal changes archive and run status without advancing its sequence.
     if (
+      !archive &&
       Number.isSafeInteger(cursor) &&
       cursor >= 0 &&
       cursor <= state.seq &&

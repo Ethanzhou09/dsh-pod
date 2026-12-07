@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { emptyState } from '../src/journal-view.js'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,6 +8,8 @@ import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { apply } from '../src/plugin.js'
 import { requestCliBoard } from '../src/cli-attach.js'
+import { applyBatch } from '../src/desktop/live.js'
+import { emptyState, Journal, reduceEvent } from '../src/journal.js'
 import { NativeBoard, restoreRoom } from '../src/native-board.js'
 
 test('native control, ordered updates, stale actions and session-scoped archives', async (t) => {
@@ -105,6 +107,25 @@ test('native control, ordered updates, stale actions and session-scoped archives
   assert.ok(!next.text.includes(runId))
   assert.equal((await call('watch', { runId })).value.snapshot.archive, true)
   assert.equal((await call('control', { runId, action: { op: 'stop' } })).ok, false)
+})
+
+test('reconnecting at the last journal event replaces an active panel with the interrupted archive', async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'pod-reconnect-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const id = randomUUID()
+  const event = { seq: 1, type: 'run', data: { id, sessionId: 'chat', status: 'active' } }
+  const journal = new Journal(join(home, 'runs', id))
+  journal.append(event)
+  journal.close()
+
+  const previous = { ...reduceEvent(emptyState(), event), archive: false }
+  const board = new NativeBoard(restoreRoom(home, 'chat', id))
+  const batch = await board.read(previous.seq, AbortSignal.timeout(1000))
+  const current = applyBatch(previous, batch)
+  assert.equal(batch.done, true)
+  assert.equal(current.archive, true)
+  assert.equal(current.run.status, 'interrupted')
+  assert.equal(current.seq, previous.seq)
 })
 
 test('native watch sleeps while idle, releases on close and resets a cursor outside retained history', async () => {

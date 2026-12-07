@@ -116,9 +116,11 @@ export async function terminalBoard(address, signal) {
           pending.freeText ? 'Reply (blank cancels): ' : 'Choose a number (blank cancels): ',
           { signal: controller.signal },
         )
-        if (!value.trim()) return
-        const choice = pending.freeText ? value : pending.options[Number(value) - 1]?.id
-        if (!choice) throw new Error('Invalid option')
+        let choice = null
+        if (value.trim()) {
+          choice = pending.freeText ? value : pending.options[Number(value) - 1]?.id
+          if (!choice) throw new Error('Invalid option')
+        }
         payload = { op: 'answer', id: pending.id, choice }
       } else {
         const id = conversation || Object.values(state.members)[memberIndex]?.id || 'coordinator'
