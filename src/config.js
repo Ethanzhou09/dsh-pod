@@ -7,7 +7,10 @@ export const podHome = () => process.env.DSH_POD_HOME || join(homedir(), '.dsh-p
 function dshAdapter() {
   if (process.versions.electron && process.resourcesPath && process.env.ELECTRON_RUN_AS_NODE === '1') {
     // Use the same executable and entry as the desktop app's bundled dsh launcher.
-    const cli = join(process.resourcesPath, 'app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js')
+    const cli = join(
+      process.resourcesPath,
+      'app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js',
+    )
     if (existsSync(cli)) {
       return { protocol: 'acp', command: process.execPath, args: ['--expose-internals', cli, 'acp'] }
     }
@@ -26,8 +29,11 @@ export function readConfig(home = podHome()) {
   try {
     file = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8'))
   } catch (error) {
+    if (error instanceof SyntaxError) throw new Error('Invalid JSON in config.json')
     if (error.code !== 'ENOENT') throw error
   }
+  if (!file || typeof file !== 'object' || Array.isArray(file))
+    throw new Error('Expected a JSON object in config.json')
   const adapters = Object.assign(Object.create(null), builtins, file.adapters)
   for (const [key, item] of Object.entries(adapters)) {
     if (

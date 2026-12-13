@@ -1,6 +1,47 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import {
+  Fragment,
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { formatDuration, publicRoute } from '../journal-view.js'
+import {
+  deliveryFeedback,
+  draftPost,
+  matchParts,
+  messageLimit,
+  revealComposer,
+  submitShortcut,
+} from '../web/interaction.js'
 import { attachMentionPicker } from '../web/mentions.js'
+
+export function Duration({ start, end, deadline, label, title = label }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (end != null) return
+    const tick = () => {
+      if (!document.hidden) setNow(Date.now())
+    }
+    const timer = setInterval(tick, 1000)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [end])
+  const ms = deadline != null ? Math.ceil((deadline - now) / 1000) * 1000 : (end ?? now) - start
+  return (
+    <span title={title}>
+      {label} {formatDuration(ms)}
+    </span>
+  )
+}
 
 export function Action({ children, ...props }) {
   return (
@@ -53,76 +94,169 @@ function MentionMenu({ input, members, t, onInsert }) {
   )
 }
 
-export function Composer({ label, placeholder, submit, t, members }) {
-  const [draft, setDraft] = useState('')
-  const [sending, setSending] = useState(false)
+export function useDraft(drafts, scope) {
+  const draft = useSyncExternalStore(drafts.subscribe, () => drafts.read(scope))
+  const edit = useCallback((value) => drafts.edit(scope, value), [drafts, scope])
+  return { ...draft, edit }
+}
+
+export function Composer({ label, placeholder, submit, t, members, drafts, recipient, readOnly, paused }) {
+  const scope = recipient ? 'dm:' + recipient : 'board'
+  const { text, sending, edit } = useDraft(drafts, scope)
   const input = useRef(null)
   const id = useId()
+  // A mission may finish, or a member retire, while the user is typing.
+  // Keep the draft available for copying, scoped to that exact conversation.
+  if (readOnly) {
+    if (!text.trim()) return null
+    return (
+      <div className="pod-compose">
+        <label htmlFor={id} role="status">
+          {label}
+          {recipient && ' · @' + recipient} · {t(sending ? 'sending' : 'unsent')}
+        </label>
+        <textarea id={id} readOnly value={text} rows={2} onFocus={(e) => e.target.select()} />
+      </div>
+    )
+  }
+  const route = !recipient && text.length <= messageLimit && text.trim() ? publicRoute(members, text) : null
+  const { valid, warning, hint, groupPreview } = deliveryFeedback(
+    { text, members, route, recipient, paused },
+    t,
+  )
+  const canSend = !sending && valid
   return (
     <form
       className="pod-compose"
-      onSubmit={async (event) => {
+      onSubmit={(event) => {
         event.preventDefault()
-        if (!draft.trim() || sending) return
-        setSending(true)
-        try {
-          if (await submit(draft.trim())) setDraft('')
-        } finally {
-          setSending(false)
-        }
+        if (canSend) void drafts.send(scope, (value, id) => submit(draftPost(value, id, route, recipient)))
       }}
     >
-      <label htmlFor={id}>{label}</label>
+      <div className="pod-address">
+        <label htmlFor={id}>
+          {label}
+          {recipient && ' · @' + recipient}
+          {!groupPreview &&
+            route?.recipients.length > 0 &&
+            ' · ' + t('notify') + ' @' + route.recipients.join(', @')}
+        </label>
+        {groupPreview && (
+          <details onToggle={revealComposer}>
+            <summary id={id + '-targets'}>{groupPreview.summary}</summary>
+            <div tabIndex={0}>{groupPreview.names}</div>
+          </details>
+        )}
+      </div>
       <div className="pod-mention-field">
         <textarea
           ref={input}
           id={id}
-          aria-autocomplete={members ? 'list' : undefined}
-          aria-haspopup={members ? 'listbox' : undefined}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          aria-autocomplete={!recipient ? 'list' : undefined}
+          aria-haspopup={!recipient ? 'listbox' : undefined}
+          aria-keyshortcuts="Control+Enter Meta+Enter"
+          aria-describedby={(groupPreview ? id + '-targets ' : '') + id + '-hint'}
+          value={text}
+          onChange={(e) => edit(e.target.value)}
+          onKeyDown={(e) => submitShortcut(e.nativeEvent)}
           rows={2}
-          maxLength={64000}
+          aria-invalid={text.length > messageLimit || undefined}
           placeholder={placeholder}
-          disabled={sending}
         />
-        {members && <MentionMenu input={input} members={members} t={t} onInsert={setDraft} />}
+        {!recipient && <MentionMenu input={input} members={members} t={t} onInsert={edit} />}
       </div>
-      <Action type="submit" variant="primary" disabled={sending || !draft.trim()}>
-        {t('send')}
-      </Action>
+      <div className="pod-send-row">
+        <span id={id + '-hint'} role="status" data-warning={warning}>
+          {hint}
+        </span>
+        <Action type="submit" variant="primary" disabled={!canSend}>
+          {t(sending ? 'sending' : 'send')}
+        </Action>
+      </div>
     </form>
   )
 }
 
-export function formatTime(value) {
-  return new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+const time = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', hour12: false })
+export const formatTime = (value) => time.format(value)
+
+function Recipients({ post, current, openMember, t }) {
+  const [open, expand] = useState(false)
+  const many = post.to.length > 3
+  const names =
+    (!many || open) &&
+    post.to.map((id, i) => (
+      <Fragment key={id}>
+        {i > 0 && ', '}
+        {id === 'user' || id === current ? (
+          id
+        ) : (
+          <button
+            type="button"
+            data-member={id}
+            aria-label={t('openMember') + ' @' + id}
+            onClick={() => openMember(id, post.n)}
+          >
+            {id}
+          </button>
+        )}
+      </Fragment>
+    ))
+  if (!many) return <span className="pod-recipients">→ {names}</span>
+  return (
+    <details className="pod-recipients" onToggle={(e) => expand(e.currentTarget.open)}>
+      <summary>
+        → {post.to.length} {t('recipients')}
+      </summary>
+      <div>{names}</div>
+    </details>
+  )
 }
 
-export function Post({ post, members, openMember, t }) {
-  const sender = members[post.from]
+// Posts are immutable. A tool update on a member does not change their earlier messages.
+export const Post = memo(function Post({ post, role, openMember, current, t, query, inspect, selected }) {
   return (
-    <article className="pod-post">
+    <article className="pod-post" data-post={post.n} aria-current={selected || undefined}>
       <div className="pod-byline">
-        {sender ? (
+        {role && current !== post.from ? (
           <button
             type="button"
             className="pod-name"
-            data-role={sender.role}
-            onClick={() => openMember(sender.id)}
+            data-member={post.from}
+            data-role={role}
+            onClick={() => openMember(post.from, post.n)}
           >
-            {sender.id}
+            {post.from}
           </button>
         ) : (
-          <strong>{post.from}</strong>
+          <strong data-role={role}>{post.from}</strong>
         )}
         {post.private && <small>{t('direct')}</small>}
-        {post.to.length > 0 && <span>→ {post.to.join(', ')}</span>}
+        {['brief', 'verified', 'result', 'question'].includes(post.kind) && (
+          <span className="pod-kind" data-kind={post.kind}>
+            {t(post.kind)}
+          </span>
+        )}
+        {post.to.length > 0 && <Recipients post={post} current={current} openMember={openMember} t={t} />}
         <time dateTime={new Date(post.time).toISOString()}>
           #{post.n} · {formatTime(post.time)}
         </time>
+        {inspect && (
+          <button
+            className="pod-context"
+            type="button"
+            aria-label={t('context') + ' #' + post.n}
+            onClick={() => inspect(post.n)}
+          >
+            {t('context')}
+          </button>
+        )}
       </div>
-      <p>{post.text}</p>
+      <p>
+        {query
+          ? matchParts(post.text, query).map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part))
+          : post.text}
+      </p>
     </article>
   )
-}
+})

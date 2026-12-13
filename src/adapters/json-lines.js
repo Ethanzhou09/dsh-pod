@@ -1,4 +1,5 @@
 import { startChild, terminate } from './process.js'
+import { lineDecoder } from '../journal-view.js'
 
 export class JsonLineProcess {
   constructor(adapter, cwd, onPermission, onActivity, onModels = () => {}) {
@@ -10,22 +11,18 @@ export class JsonLineProcess {
     this.cwd = cwd
     this.child = startChild(adapter.command, adapter.args, cwd)
     this.output = ''
-    let buffer = '',
-      stderr = ''
+    const lines = lineDecoder(4_000_000)
+    let stderr = ''
     this.child.stdout.setEncoding('utf8').on('data', (chunk) => {
-      buffer += chunk
-      let end
-      while ((end = buffer.indexOf('\n')) >= 0) {
-        const line = buffer.slice(0, end)
-        buffer = buffer.slice(end + 1)
-        try {
+      if (this.closed) return
+      try {
+        for (const line of lines(chunk)) {
           if (line.trim()) this.receive(JSON.parse(line))
-        } catch (error) {
-          this.close(error)
-          return
+          if (this.closed) return
         }
+      } catch (error) {
+        this.close(error)
       }
-      if (buffer.length > 4_000_000) this.close(new Error('Oversized agent frame'))
     })
     this.child.stderr.setEncoding('utf8').on('data', (chunk) => {
       stderr = (stderr + chunk).slice(-3000)

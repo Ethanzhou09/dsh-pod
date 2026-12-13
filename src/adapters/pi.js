@@ -79,6 +79,7 @@ export class PiSession extends JsonLineProcess {
         throw new Error('A Pi extension handled the prompt without a model reply')
       return await done
     } finally {
+      this.output = ''
       this.finished = null
       signal.removeEventListener('abort', abort)
     }

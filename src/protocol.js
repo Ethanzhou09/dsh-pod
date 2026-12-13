@@ -59,50 +59,95 @@ export function parseTurn(output, role) {
   return reply.actions
 }
 
-export function buildPrompt(room, member, inbox) {
+// Keep accepted messages intact. Backlogs are split between turns, never
+// within an instruction. An already accepted large message always makes progress.
+export function takeInbox(mailbox) {
+  let count = 0
+  let length = 0
+  while (count < mailbox.length && count < 16) {
+    length += mailbox[count].text.length
+    if (count && length > 64_000) break
+    count++
+  }
+  return mailbox.splice(0, count)
+}
+
+function describePost({ n, from, to, kind, text }) {
+  return { n, from, to, kind, text }
+}
+
+function recentBoard(room, member, inbox, limit) {
   const { run, members, posts } = room.state
+  const recent = []
+  const firstQueued = room.inboxes?.get(member.id)?.[0]
+  let remaining = 24_000
+  for (let i = firstQueued ? firstQueued.n - 2 : posts.length - 1; i >= 0 && recent.length < limit; i--) {
+    const p = posts[i]
+    if (inbox.includes(p) || (p.private && !p.to.includes(member.id))) continue
+    // The mission and assigned briefs already appear in full in this prompt.
+    if (p.kind === 'mission' && p.text === run.task) continue
+    if (p.kind === 'brief' && p.text === members[p.to[0]]?.brief) continue
+    const item = describePost(p)
+    const size = Math.min(remaining, 9000)
+    if (item.text.length > size) {
+      const half = Math.floor(size / 2)
+      item.text = item.text.slice(0, half) + '\n[… excerpt …]\n' + item.text.slice(-half)
+    }
+    recent.push(item)
+    remaining -= item.text.length
+    if (remaining < 256) break
+  }
+  return recent.reverse()
+}
+
+function previousReplies(history = [], limit = 4) {
+  const replies = []
+  for (let i = history.length - 1; i >= 0 && replies.length < limit; i--) {
+    if (history[i].kind === 'reply') replies.push(history[i].text)
+  }
+  return replies.reverse()
+}
+
+export function buildPrompt(room, member, inbox) {
+  const { run, members } = room.state
+  const traces = room.traceIndex?.recent ?? room.state.traces
   if (run.mode === 'solo') {
-    if (member.turns === 1) return run.task
     return [
       run.task,
-      ...(room.state.traces[member.id] || [])
-        .filter((t) => t.kind === 'reply')
-        .slice(-1)
-        .map((t) => t.text),
+      ...previousReplies(traces[member.id], 1),
       ...inbox.filter((p) => p.kind !== 'mission').map((p) => p.text),
     ].join('\n\n')
   }
-  const roster = Object.values(members).map((m) => ({
-    id: m.id,
-    role: m.role,
-    agent: m.agent,
-    model: m.model,
-    group: m.group,
-    status: m.status,
-    brief: m.brief,
-    worktree: m.worktree,
-  }))
-  const recent = []
-  for (let i = posts.length - 1; i >= 0 && recent.length < 16; i--) {
-    const p = posts[i]
-    if (p.private && !p.to.includes(member.id)) continue
-    if (!inbox.includes(p)) recent.push(p)
-  }
-  const format = (p) => ({ n: p.n, from: p.from, to: p.to, kind: p.kind, text: p.text.slice(0, 9000) })
+  // A grouped spawn can repeat the same long brief dozens of times. Keep
+  // one full copy in the roster and reference it only on exact matches.
+  const owners = new Map()
+  const roster = Object.values(members).map(({ id, role, agent, model, group, status, brief, worktree }) => {
+    const briefFrom = owners.get(brief)
+    if (!briefFrom && brief?.length > 256) owners.set(brief, id)
+    return { id, role, agent, model, group, status, ...(briefFrom ? { briefFrom } : { brief }), worktree }
+  })
   const warm = room.sessions?.get(member.id)
-  const conversationGuide = member.role === 'coordinator' && run.sessionId
-    ? 'You are the coordinator in the main Harness conversation. Answer operator questions and acknowledge changed priorities with a post to ["user"]. A conversation message is a follow-up, not a new mission. Discuss assignments, blockers and evidence from the board.'
+  const continuing = warm && !warm.closed
+  const incoming = inbox.map(describePost)
+  const recent = recentBoard(room, member, inbox, continuing ? 4 : 16)
+  const rosterGuide = roster.some((entry) => entry.briefFrom)
+    ? 'A roster entry with briefFrom has the identical brief as the named member. Each member keeps its own ID and ownership.'
     : ''
-  if (warm && !warm.closed) {
+  const conversationGuide =
+    member.role === 'coordinator' && run.sessionId
+      ? 'You are the coordinator in the main Harness conversation. Answer operator questions and acknowledge changed priorities with a post to ["user"]. A conversation message is a follow-up, not a new mission. Discuss assignments, blockers and evidence from the board.'
+      : ''
+  if (continuing) {
     return (
       'Continue your existing board assignment. Return one JSON object with an actions array.\n' +
       (conversationGuide && conversationGuide + '\n') +
+      (rosterGuide && rosterGuide + '\n') +
       JSON.stringify({
         mission: run.task,
         you: member.id,
         roster,
-        incoming: inbox.map(format),
-        recentBoard: recent.slice(0, 4).reverse().map(format),
+        incoming,
+        recentBoard: recent,
       })
     )
   }
@@ -112,6 +157,7 @@ export function buildPrompt(room, member, inbox) {
     'Post: {"op":"post","to":["member-or-group"],"text":"evidence or question"}. Mention all to broadcast. Never send acknowledgements that need no action. Use {"op":"ask","text":"question"} when a decision needs the human operator.',
   ]
   if (conversationGuide) instructions.push(conversationGuide)
+  if (rosterGuide) instructions.push(rosterGuide)
   if (member.role === 'coordinator')
     instructions.push(
       'Before delegating, decide if there is meaningful independent work. For a small question or single straightforward read-only check, use your own tools and return {"actions":[{"op":"answer","text":"the answer"}]}. Do this only when the user did not request multiple agents or independent verification. For a team mission, split independent work into named non-overlapping briefs. Pick agents only from the allowed adapter list. Create the smallest useful team. The verifier and idle monitor already exist. For single-piece work create one worker. Delegate implementation for team missions.',
@@ -137,12 +183,9 @@ export function buildPrompt(room, member, inbox) {
       adapters: Object.keys(room.config.adapters),
       roster,
       forkContext: member.forkContext,
-      previousTurns: (room.state.traces[member.id] || [])
-        .filter((row) => row.kind === 'reply')
-        .slice(-4)
-        .map((row) => row.text.slice(-2000)),
-      recentBoard: recent.reverse().map(format),
-      incoming: inbox.map(format),
+      previousTurns: previousReplies(traces[member.id]).map((text) => text.slice(-2000)),
+      recentBoard: recent,
+      incoming,
     })
   )
 }

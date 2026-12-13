@@ -1,16 +1,29 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import { drawGraph } from '../web/graph.js'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { createGraph } from '../web/graph.js'
 import { Action } from './common.jsx'
 
-export function Graph({ members, posts, openMember, t }) {
+export function Graph({ members, posts, openMember, t, cursor, setCursor, locate }) {
   const diagram = useRef(null)
   const marker = useId().replace(/[^a-z\d_-]/gi, '')
-  const [cursor, setCursor] = useState(null)
   const [playing, play] = useState(false)
   const count = Math.min(cursor ?? posts.length, posts.length)
-  useEffect(() => {
-    drawGraph(diagram.current, members, posts.slice(0, count), false, openMember, marker)
-  }, [members, posts, count, openMember, marker])
+  const graph = useRef(null)
+  const jump = useRef(locate)
+  useLayoutEffect(() => {
+    jump.current = locate
+  }, [locate])
+  useLayoutEffect(() => {
+    graph.current = createGraph(diagram.current, {
+      t,
+      suffix: marker,
+      open: openMember,
+      locate: (n) => jump.current(n),
+    })
+    return () => graph.current.close()
+  }, [t, marker, openMember])
+  useLayoutEffect(() => {
+    graph.current.update(members, posts, count)
+  }, [members, posts, count, t, marker, openMember])
   useEffect(() => {
     if (!playing) return
     if (count >= posts.length) {
@@ -58,7 +71,16 @@ export function Graph({ members, posts, openMember, t }) {
         {count} / {posts.length} ·{' '}
         {post ? post.from + ' → ' + (post.to.join(', ') || t('board')) : t('noHand')}
       </p>
-      {post && <p>{post.text}</p>}
+      {post && (
+        <p key={post.n} className="pod-replay-post">
+          {post.text}
+        </p>
+      )}
+      {post && (
+        <Action onClick={() => locate(post.n)}>
+          {t('locatePost')} #{post.n}
+        </Action>
+      )}
     </section>
   )
 }

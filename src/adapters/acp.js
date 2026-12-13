@@ -79,6 +79,7 @@ export class AcpSession extends JsonLineProcess {
       if (result.stopReason !== 'end_turn') throw new Error(`Agent stopped: ${result.stopReason}`)
       return this.output.trim()
     } finally {
+      this.output = ''
       signal.removeEventListener('abort', abort)
     }
   }

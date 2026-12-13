@@ -58,12 +58,22 @@ export class PodConversation {
       if (!tool || sample.names.has(tool) || sample.names.size >= 3) return
       sample.names.add(tool)
       line = '**@' + data.id + '** · ' + (this.zh ? '调用工具 ' : 'Called tool ') + tool
-    } else if (type === 'post' && data.kind === 'reply' && data.from === 'coordinator' && data.to.includes('user')) {
+    } else if (
+      type === 'post' &&
+      data.kind === 'reply' &&
+      data.from === 'coordinator' &&
+      data.to.includes('user')
+    ) {
       line = data.text
     } else if (type === 'post' && !data.private) {
       if (data.kind === 'brief') line = '**@' + data.to[0] + '** · ' + data.text
       else if (data.kind === 'verified') line = '**@verifier** · ' + data.text
-      else if (
+      else if (data.kind === 'error' && data.to.length === 1) {
+        const name = '@' + data.to[0]
+        line = this.zh
+          ? `${name} 已暂停。打开战情室查看错误、切换运行时，或输入 \`/pod retry ${name}\` 重试。`
+          : `${name} paused. Open the war room to inspect the error or switch runtimes, or use \`/pod retry ${name}\`.`
+      } else if (
         ['error', 'stall', 'question'].includes(data.kind) ||
         (data.kind === 'message' && data.to.includes('user'))
       )
@@ -71,8 +81,16 @@ export class PodConversation {
     } else if (type === 'request' && data.status === 'pending' && data.kind !== 'question') {
       line =
         (this.zh ? '等待工具审批' : 'Tool approval needed') + ' · **@' + data.member + '** · ' + data.title
-    } else if (type === 'run' && data.ended) {
+    } else if (type === 'run' && data.ended != null) {
       line = data.result
+    } else if (type === 'run' && data.dispatchPaused != null) {
+      line = data.dispatchPaused
+        ? this.zh
+          ? '已暂停调度。当前轮次会继续执行，输入 `/pod resume` 可恢复调度。'
+          : 'Scheduling paused. Current turns can finish. Use `/pod resume` to start queued turns.'
+        : this.zh
+          ? '已恢复调度。'
+          : 'Scheduling resumed.'
     }
     if (line) {
       this.pending.push(line)
@@ -111,7 +129,9 @@ export class PodConversation {
     this.endTurn()
     let sink
     const stream = new ReadableStream({
-      start(controller) { sink = controller },
+      start(controller) {
+        sink = controller
+      },
       cancel: () => detach(),
     })
     const turn = {
@@ -136,7 +156,11 @@ export class PodConversation {
     signal.addEventListener('abort', abort, { once: true })
     this.flush()
     if (signal.aborted) abort()
-    else if (this.room.state.run.status !== 'active' || this.agent.inbox.nextTurn?.length || this.agent.inbox.nextStep?.length)
+    else if (
+      this.room.state.run.status !== 'active' ||
+      this.agent.inbox.nextTurn?.length ||
+      this.agent.inbox.nextStep?.length
+    )
       this.endTurn()
     return stream
   }
@@ -156,7 +180,13 @@ export class PodConversation {
     const { room, zh } = this
     if (input.source.podLaunch === room.state.run.id) {
       this.releaseLaunch(input)
-      return zh ? '鲸群已启动，@coordinator 正在处理任务。' : 'The pod has started. @coordinator is on the mission.'
+      if (room.state.run.demo)
+        return zh
+          ? '离线演示已启动。以下分工和检查结果来自固定样例，不会调用模型或改动项目。'
+          : 'Offline demo started. The team is following a scripted review. No models run or project files change.'
+      return zh
+        ? '鲸群已启动，@coordinator 正在处理任务。'
+        : 'The pod has started. @coordinator is on the mission.'
     }
     if (room.state.run.status !== 'active')
       return zh ? '这条消息排队期间，鲸群任务已结束。' : 'The mission ended while this message was queued.'
@@ -178,9 +208,10 @@ export class PodConversation {
         return (zh ? '只读附件：' : 'Read-only attachment: ') + JSON.stringify(path)
       })
       const text = parts.join('\n').trim()
-      const questions = Object.values(room.state.requests).filter(
-        (r) => r.kind === 'question' && r.status === 'pending',
-      )
+      const pending = room.pendingRequests
+        ? [...room.pendingRequests.values()]
+        : Object.values(room.state.requests)
+      const questions = pending.filter((r) => r.kind === 'question' && r.status === 'pending')
       if (questions.length === 1 && questions[0].member === 'coordinator') {
         room.answer(questions[0].id, text)
         return (zh ? '已答复 ' : 'Reply delivered to ') + '@' + questions[0].member + '.'
@@ -247,11 +278,12 @@ export function registerConversation(ctx, current) {
         receipts.delete(m.id)
       } else if (m.source.podLaunch) replies.push('This pod is no longer running. /pod board')
     }
-    if (replies.length) localSteps.set(signal, {
-      sessionId: agent.session.id,
-      replies,
-      updates: owner?.track(signal),
-    })
+    if (replies.length)
+      localSteps.set(signal, {
+        sessionId: agent.session.id,
+        replies,
+        updates: owner?.track(signal),
+      })
     const later = new Set(deferred.map((m) => m.id))
     return later.size
       ? { ...decision, messages: decision.messages.filter((m) => !later.has(m.id)) }
@@ -261,7 +293,9 @@ export function registerConversation(ctx, current) {
     'llm/stream',
     (request, next) => {
       const step = localSteps.get(request.signal)
-      return step && step.sessionId === request.sessionId && !request.purpose ? relay(step.replies, step.updates) : next()
+      return step && step.sessionId === request.sessionId && !request.purpose
+        ? relay(step.replies, step.updates)
+        : next()
     },
     true,
   )

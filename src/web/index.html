@@ -7,107 +7,132 @@
     <link rel="icon" href="/mark.svg" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/mentions.css" />
+    <link rel="stylesheet" href="/graph.css" />
   </head>
   <body>
     <header class="mast">
       <div class="brand">
         <img width="32" height="32" src="/mark.svg" alt="" /><strong>DSH Pod</strong
-        ><span class="slash">/</span><span>War room</span>
+        ><span class="slash">/</span><span data-label="room">War room</span>
       </div>
-      <span id="connection" role="status">Connecting…</span>
+      <div class="mast-actions">
+        <button type="button" id="export" data-label="exportReport" hidden>Export report</button>
+        <span id="connection" role="status" data-label="connecting">Connecting…</span>
+      </div>
     </header>
     <main>
       <section class="mission">
         <div class="mission-copy">
-          <h1 id="mission">Opening war room…</h1>
+          <h1 id="mission" data-label="loading">Opening war room…</h1>
+          <button type="button" id="expand-mission" aria-expanded="false" hidden>Show mission</button>
           <div id="meta" class="meta"></div>
         </div>
-        <div id="run-state"></div>
+        <div class="run-actions">
+          <div id="run-state"></div>
+          <button id="schedule" type="button" hidden></button>
+          <button id="stop" type="button" data-label="stop" hidden>Stop mission</button>
+        </div>
       </section>
+      <div id="offline" hidden>
+        <span id="connection-help" role="alert"></span>
+        <button type="button" id="retry-connection" data-label="retry">Retry</button>
+      </div>
+      <div id="dispatch-note" role="status" data-label="scheduleHint" hidden></div>
       <div id="blockers" hidden></div>
       <details id="mobile-outcome" hidden>
-        <summary>Mission outcome</summary>
+        <summary data-label="outcome">Mission outcome</summary>
         <p></p>
       </details>
-      <div class="workbench">
+      <div id="workspace" class="workbench">
         <aside class="roster">
           <div class="section-head">
-            <h2>Pod members</h2>
+            <h2 data-label="podMembers">Pod members</h2>
             <span id="member-count"></span>
           </div>
-          <input id="member-search" aria-label="Find a member" type="search" placeholder="Find a member" />
+          <input id="member-search" data-aria="searchMembers" data-placeholder="searchMembers" type="search" />
           <div id="members"></div>
         </aside>
         <section class="workspace">
-          <nav aria-label="War room views">
-            <button data-view="board" aria-current="page">Message board</button
-            ><button data-view="graph">Handoff graph</button><button data-view="members">Members</button>
+          <nav data-aria="boardViews">
+            <button data-view="board" data-label="board" aria-current="page">Message board</button
+            ><button data-view="graph" data-label="graphFull">Handoff graph</button><button data-view="members" data-label="members">Members</button>
           </nav>
           <div id="approvals"></div>
           <div id="board-view">
-            <div class="toolbar">
-              <input type="search" id="search" aria-label="Search posts" placeholder="Search posts" /><select
+            <div class="toolbar" id="board-toolbar">
+              <input type="search" id="search" data-aria="search" data-placeholder="search" /><select
                 id="filter"
-                aria-label="Filter by member"
+                data-aria="filterBy"
               >
-                <option value="">All members</option></select
-              ><button id="follow" aria-pressed="true">Follow</button>
+                <option value="" data-label="all">All members</option></select
+              ><button id="follow" aria-pressed="true" data-label="follow">Follow</button>
             </div>
-            <div id="feed" class="feed" tabindex="0" aria-label="Shared posts"></div>
-            <form id="composer">
-              <label for="message" id="compose-label">Post to the board</label>
+            <div id="match-info" hidden>
+              <span id="matches" role="status"></span>
+              <button type="button" id="clear-filters" data-label="clearFilters">Clear filters</button>
+            </div>
+            <div id="feed" class="feed" role="region" tabindex="0" data-aria="shared"></div>
+            <form id="composer" hidden>
+              <div class="pod-address">
+                <label for="message" id="compose-label">Post to the board</label>
+                <details id="compose-group" hidden>
+                  <summary id="compose-targets"></summary>
+                  <div tabindex="0" id="compose-names"></div>
+                </details>
+              </div>
               <div class="compose-row">
                 <div class="pod-mention-field">
                   <textarea
                     id="message"
                     rows="1"
-                    maxlength="64000"
                     aria-autocomplete="list"
                     aria-haspopup="listbox"
-                    placeholder="Message the coordinator, or @mention a member…"
+                    aria-keyshortcuts="Control+Enter Meta+Enter"
+                    aria-describedby="send-hint"
+                    data-placeholder="target"
                     required
                   ></textarea>
                   <div id="mention-menu" class="pod-mention-menu" hidden>
-                    <div id="mention-recipients" role="listbox" aria-label="Mention a recipient"></div>
-                    <div role="status">No matching recipients.</div>
+                    <div id="mention-recipients" role="listbox" data-aria="mentionRecipients"></div>
+                    <div role="status" data-label="noMentions">No matching recipients.</div>
                   </div>
                 </div>
-                <button class="primary">Send</button>
+                <button class="primary" disabled>Send</button>
               </div>
+              <div class="form-hint" id="send-hint" role="status"></div>
             </form>
           </div>
           <div id="graph-view" hidden>
             <div class="pane-heading">
-              <h2>Handoff graph</h2>
+              <h2 data-label="graphFull">Handoff graph</h2>
               <span id="graph-count"></span>
             </div>
             <div id="graph-full" class="graph-full"></div>
             <div class="playback">
-              <button id="play">Play</button
-              ><input id="replay" type="range" min="0" value="0" aria-label="Replay through post" /><button
-                id="live"
+              <button id="play" data-label="play">Play</button
+              ><input id="replay" type="range" min="0" value="0" data-aria="replay" /><button
+                id="live" data-label="live"
               >
                 Live
               </button>
             </div>
             <p id="replay-post"></p>
+            <button type="button" id="locate" hidden></button>
           </div>
           <div id="members-view" hidden>
-            <div class="pane-heading"><h2>Member directory</h2></div>
-            <input
-              type="search"
-              id="directory-search"
-              aria-label="Search directory"
-              placeholder="Find a member"
-            />
+            <div class="pane-heading"><h2 data-label="directory">Member directory</h2></div>
+            <div class="directory-tools">
+              <input type="search" id="directory-search" data-aria="searchMembers" data-placeholder="searchMembers" />
+              <select id="directory-status" data-aria="allStatuses"></select>
+            </div>
             <div id="directory"></div>
           </div>
           <div id="notice" role="status"></div>
         </section>
         <aside class="telemetry">
           <div class="section-head">
-            <h2>Handoffs</h2>
-            <button id="open-graph" aria-label="Expand handoff graph">Expand</button>
+            <h2 data-label="graph">Handoffs</h2>
+            <button id="open-graph" data-aria="expandGraph" data-label="expand">Expand</button>
           </div>
           <div id="graph-mini"></div>
           <div class="summary" id="summary"></div>
@@ -115,19 +140,22 @@
         </aside>
       </div>
     </main>
-    <dialog id="detail">
+    <dialog id="detail" aria-labelledby="detail-title">
       <div class="dialog-heading">
         <h2 id="detail-title"></h2>
-        <button id="close-detail" aria-label="Close details">Close</button>
+        <button id="close-detail" data-aria="closeDetails" data-label="close">Close</button>
       </div>
       <div id="detail-body"></div>
-      <form id="direct">
-        <label for="private-text">Direct message</label>
+      <form id="direct" hidden>
+        <label for="private-text" data-label="direct">Direct message</label>
         <div class="compose-row">
-          <textarea id="private-text" rows="2" required maxlength="64000"></textarea
-          ><button class="primary">Send</button>
+          <textarea id="private-text" rows="2" required aria-describedby="direct-hint" aria-keyshortcuts="Control+Enter Meta+Enter"></textarea
+          ><button class="primary" disabled>Send</button>
         </div>
+        <div class="form-hint" id="direct-hint" role="status"></div>
+        <div class="form-hint" id="direct-notice" role="status"></div>
       </form>
+      <div id="detail-logs"></div>
     </dialog>
     <script type="module" src="/app.js"></script>
   </body>

@@ -70,7 +70,7 @@ export function attachMentionPicker(input, popup, getMembers, t, onInsert = () =
       list.scrollTop = row.offsetTop + row.offsetHeight - list.clientHeight
   }
   function refresh() {
-    if (input !== input.ownerDocument.activeElement || composing) return close()
+    if (input.readOnly || input !== input.ownerDocument.activeElement || composing) return close()
     const next = mentionAtCaret(input.value, input.selectionStart, input.selectionEnd)
     if (!next) {
       dismissed = null

@@ -31,7 +31,10 @@ try {
     }),
   )
   writeFileSync(join(directory, 'cordis.yml'), '[]\n')
-  writeFileSync(join(directory, 'cordis.patch.yml'), '- id: desktop-product-telemetry\n  disabled: true\n- id: product-analytics\n  disabled: true\n')
+  writeFileSync(
+    join(directory, 'cordis.patch.yml'),
+    '- id: desktop-product-telemetry\n  disabled: true\n- id: product-analytics\n  disabled: true\n',
+  )
   writeFileSync(
     join(directory, 'pnpm-workspace.yaml'),
     'packages:\n  - .\nnodeLinker: hoisted\nautoInstallPeers: false\n',
@@ -67,14 +70,19 @@ try {
   handle.agent.model.select({ provider: 'pod-offline', model: 'fixture' })
   const command = async (line) =>
     (await ctx.commands.execute(handle.agent, '/pod ' + line, [], AbortSignal.timeout(12000))).result
+  const doctor = await command('doctor')
+  assert.equal(doctor.kind, 'success')
+  assert.match(doctor.text, /dsh\s+available\s+acp/)
   assert.equal((await command('demo')).kind, 'success')
   // The demo is still running after the old 1.5 s launch acknowledgement.
   // The native turn must span that boundary and accept real-time steering.
   await delay(1800)
   assert.equal(handle.agent.status, 'running')
-  assert.equal(handle.agent.session.deriveMessages().filter(m => m.role === 'assistant').length, 0)
+  assert.equal(handle.agent.session.deriveMessages().filter((m) => m.role === 'assistant').length, 0)
   handle.agent.steer({
-    id: 'pod-follow-up', role: 'user', source: { kind: 'user' },
+    id: 'pod-follow-up',
+    role: 'user',
+    source: { kind: 'user' },
     content: [{ type: 'text', text: 'Check the edge cases too.' }],
   })
   const board = await command('board')
@@ -93,9 +101,39 @@ try {
     )
   assert.equal((await watch({}, { principal: { kind: 'guest' } })).status, 403)
   assert.equal((await watch({ sessionId: 'other' })).status, 400)
-  const initial = await watch({})
+  assert.equal((await watch({}, { principal: { kind: 'guest' } }, 'history')).status, 403)
+  assert.equal(
+    (await watch({ memberId: 'coordinator' }, { principal: { kind: 'guest' } }, 'traces')).status,
+    403,
+  )
+  for (const route of ['runtimes', 'approval'])
+    assert.equal((await watch({}, { principal: { kind: 'guest' } }, route)).status, 403)
+  const runtimes = await (await watch({ memberId: 'coordinator' }, undefined, 'runtimes')).json()
+  assert.equal(runtimes.find((entry) => entry.isDefault).status, 'found')
+  assert.ok(runtimes.every((entry) => !('command' in entry) && !('args' in entry)))
+  assert.equal((await command('history')).text, 'DSH Pod · History · ' + runId)
+  assert.equal((await command('pause')).kind, 'success')
+  const history = await (await watch({}, undefined, 'history')).json()
+  assert.deepEqual(
+    history.map((run) => run.id),
+    [runId],
+  )
+  assert.equal(history[0].dispatchPaused, true)
+  const initial = await watch({ view: 'board' })
   assert.equal(initial.status, 200)
   let state = applyBatch(null, await initial.json())
+  assert.equal(state.run.dispatchPaused, true)
+  assert.deepEqual(state.traces, {})
+  assert.ok(state.traceCounts.coordinator > 0)
+  // A valid message can be larger than 100 kB after JSON escaping.
+  const longMessage = '查"\\'.repeat(21331) + '！最后一条要求'
+  assert.equal(longMessage.length, 64_000)
+  assert.ok(JSON.stringify(longMessage).length > 100_000)
+  const send = (text) =>
+    watch({ action: { op: 'post', text, to: ['coordinator'], private: true } }, undefined, 'control')
+  assert.equal((await send(longMessage + '。')).status, 400)
+  assert.equal((await send(longMessage)).status, 200)
+  assert.equal((await command('resume')).kind, 'success')
   const control = await watch(
     { action: { op: 'post', text: 'Native board check @verifier', to: [], private: false } },
     undefined,
@@ -105,24 +143,37 @@ try {
   let done = false
   const deadline = Date.now() + 18000
   while (!done && Date.now() < deadline) {
-    const batch = await (await watch({ cursor: state.seq })).json()
+    const batch = await (await watch({ cursor: state.seq, view: 'board' })).json()
     state = applyBatch(state, batch)
     done = batch.done
     await delay(1)
   }
   assert.ok(done)
   assert.equal(state.run.status, 'complete')
+  assert.equal(state.run.dispatchPaused, false)
+  assert.equal(Object.keys(state.traces).length, 0)
+  const detail = await (await watch({ memberId: 'indexer' }, undefined, 'traces')).json()
+  assert.equal(detail.total, state.traceCounts.indexer)
+  assert.equal(detail.records.length, 2)
+  assert.equal((await (await watch({}, undefined, 'history')).json())[0].status, 'complete')
+  assert.ok(state.posts.some((p) => p.private && p.text === longMessage))
   assert.deepEqual(state.posts.find((p) => p.text === 'Native board check @verifier')?.to, ['verifier'])
   assert.ok(state.posts.some((p) => p.kind === 'verified'))
-  assert.ok(state.posts.some(p => p.kind === 'conversation' && p.private && p.text === 'Check the edge cases too.'))
+  assert.ok(
+    state.posts.some((p) => p.kind === 'conversation' && p.private && p.text === 'Check the edge cases too.'),
+  )
   await delay(50)
   await handle.agent.whenIdle()
-  const replies = handle.agent.session.deriveMessages()
-    .filter(m => m.role === 'assistant')
-    .map(m => m.content.map(b => b.text).join(''))
-  assert.ok(replies.some(text => text.includes('The pod has started')), JSON.stringify(replies))
-  assert.ok(replies.some(text => text.includes('@indexer')))
-  assert.ok(replies.some(text => text.includes(state.run.result)))
+  const replies = handle.agent.session
+    .deriveMessages()
+    .filter((m) => m.role === 'assistant')
+    .map((m) => m.content.map((b) => b.text).join(''))
+  assert.ok(
+    replies.some((text) => text.includes('Offline demo started')),
+    JSON.stringify(replies),
+  )
+  assert.ok(replies.some((text) => text.includes('@indexer')))
+  assert.ok(replies.some((text) => text.includes(state.run.result)))
   // A fresh human prompt after completion must reach the original model route.
   let ordinaryCalls = 0
   const off = ctx.on('llm/stream', (request, next) => {
@@ -136,7 +187,12 @@ try {
     })()
   })
   try {
-    handle.agent.followup({ id: 'after-pod', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Next topic.' }] })
+    handle.agent.followup({
+      id: 'after-pod',
+      role: 'user',
+      source: { kind: 'user' },
+      content: [{ type: 'text', text: 'Next topic.' }],
+    })
     await handle.agent.whenIdle()
     assert.equal(ordinaryCalls, 1)
     assert.equal(handle.agent.session.deriveMessages().at(-1).content[0].text, 'ordinary conversation')

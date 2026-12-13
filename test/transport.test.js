@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,6 +10,7 @@ import { serve } from '../src/server.js'
 import { Room } from '../src/room.js'
 import { readConfig } from '../src/config.js'
 import { apply } from '../src/plugin.js'
+import { lineDecoder } from '../src/journal-view.js'
 
 const acpFixture = `
 const { createInterface }=require('node:readline')
@@ -60,6 +62,28 @@ test('process adapter passes input on stdin and handles failed/missing commands 
     /timed out|timeout/i,
   )
 })
+test('agent frame limits include the last chunk even when it ends with a newline', () => {
+  const decode = lineDecoder(6)
+  assert.deepEqual([...decode('abc\n\n😄')], ['abc', ''])
+  assert.deepEqual([...decode('')], [])
+  assert.deepEqual([...decode('1234\nxyz\nabcdef')], ['😄1234', 'xyz'])
+  assert.throws(() => [...decode('!\n')], /Oversized/)
+  assert.throws(() => [...decode('xxxxxxx')], /Oversized/)
+  assert.throws(() => [...decode('1234567\n')], /Oversized/)
+  assert.deepEqual([...decode('valid\n')], ['valid'])
+})
+
+test('a text adapter exceeding its output budget detaches cancellation immediately', async () => {
+  const signal = AbortSignal.timeout(4000)
+  const input = { cwd: process.cwd(), prompt: 'test', signal }
+  const source = "process.stdin.resume(); process.stdout.write('x'.repeat(2000000))"
+  await assert.rejects(
+    textTurn({ command: process.execPath, args: ['-e', source] }, input),
+    /Agent output exceeded/,
+  )
+  assert.equal(getEventListeners(signal, 'abort').length, 0)
+})
+
 test('local API requires the room token and validates origins, actions and direct recipients', async (t) => {
   const home = mkdtempSync(join(tmpdir(), 'pod-http-'))
   const room = new Room({
@@ -169,4 +193,50 @@ test('Pi RPC waits for settlement, keeps the session and relays extension confir
   } finally {
     session.close()
   }
+})
+
+test('repeated ACP updates preserve tool events but change the visible activity once and mark long excerpts', async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'pod-activity-'))
+  const config = readConfig(home)
+  const script = `
+    const send = (data) => console.log(JSON.stringify({jsonrpc:'2.0', ...data}))
+    require('node:readline').createInterface({input:process.stdin}).on('line', line => {
+      const {method, id} = JSON.parse(line)
+      if (method === 'initialize') send({ id, result: {protocolVersion: 1} })
+      if (method === 'session/new') send({ id, result: {sessionId: 'fixture'} })
+      if (method !== 'session/prompt') return
+      const update = (value) => send({method: 'session/update', params: {update: value}})
+      const title = '查'.repeat(239) + '🐋' + 'y'.repeat(158) + '🐋' + 'z'.repeat(51)
+      for (let i = 0; i < 30; i++) update({sessionUpdate: i ? 'tool_call_update' : 'tool_call', title})
+      update({sessionUpdate: 'agent_message_chunk', content: {type: 'text', text: 'head🐋' + 'x'.repeat(31_999)}})
+      send({id, result: {stopReason: 'end_turn'}})
+    })
+  `
+  config.adapters.dsh = { protocol: 'acp', command: process.execPath, args: ['-e', script] }
+  const room = new Room({ task: 'Run the fixture', home, cwd: home, config, solo: true })
+  t.after(() => {
+    room.close()
+    rmSync(home, { recursive: true, force: true })
+  })
+  const labels = []
+  await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('No ACP result')), 5000)
+    room.on('change', ({ type, data }) => {
+      if (type === 'member' && data.activity?.startsWith('查')) labels.push(data.activity)
+      if ((type === 'run' && data.status === 'complete') || (type === 'member' && data.status === 'paused')) {
+        clearTimeout(timeout)
+        setImmediate(resolve)
+      }
+    })
+  })
+  assert.equal(room.state.run.status, 'complete', room.member('coordinator').error)
+  assert.deepEqual(labels, ['查'.repeat(239)])
+  const history = room.state.traces.coordinator
+  assert.equal(history.filter((entry) => entry.kind === 'tool').length, 30)
+  assert.ok(history.every((entry) => entry.text.isWellFormed()))
+  assert.equal(history[0].text.length, 399)
+  assert.equal(history[0].originalLength, 452)
+  assert.equal(history.at(-1).text, 'x'.repeat(31_999))
+  assert.equal(history.at(-1).originalLength, 32_005)
+  assert.equal(room.state.run.result, 'head🐋' + 'x'.repeat(31_999))
 })

@@ -1,3 +1,25 @@
+.pod-address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+}
+.pod-address details {
+  min-width: 0;
+}
+.pod-address details[open] {
+  flex-basis: 100%;
+}
+.pod-address summary {
+  cursor: pointer;
+}
+.pod-address details > div {
+  max-height: 8em;
+  overflow: auto;
+  overscroll-behavior: contain;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .pod-mention-field {
   position: relative;
   width: 100%;
@@ -58,4 +80,34 @@
 }
 .pod-mention-menu [role='status'] {
   padding: 7px 9px;
+}
+
+/* The same compact byline is used in the sidebar and the standalone feed. */
+.pod-recipients {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pod-recipients > div {
+  max-height: 10em;
+  overflow: auto;
+  padding: 4px 3px;
+}
+.pod-recipients button[data-member],
+.post .pod-recipients button {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  min-height: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.pod-recipients button:hover,
+.pod-recipients button:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

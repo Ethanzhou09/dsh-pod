@@ -1,17 +1,30 @@
-import { applyCommand } from './control.js'
+import { applyCommand, controlBodyLimit } from './control.js'
+import { memberRuntimes } from './runtimes.js'
+import { boardEvent, boardSnapshot, tracePage } from './board-data.js'
 import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { writeFileSync } from 'node:fs'
+import { renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const assets = new Map(
   Object.entries({
     '/': ['index.html', 'text/html'],
+    '/feed.js': ['feed.js', 'text/javascript'],
+    '/member-detail.js': ['member-detail.js', 'text/javascript'],
+    '/dom.js': ['dom.js', 'text/javascript'],
+    '/requests.js': ['requests.js', 'text/javascript'],
     '/app.js': ['app.js', 'text/javascript'],
+    '/connection.js': ['connection.js', 'text/javascript'],
+    '/journal-view.js': ['../journal-view.js', 'text/javascript'],
     '/style.css': ['style.css', 'text/css'],
     '/graph.js': ['graph.js', 'text/javascript'],
+    '/graph.css': ['graph.css', 'text/css'],
     '/mentions.js': ['mentions.js', 'text/javascript'],
+    '/trace-reader.js': ['trace-reader.js', 'text/javascript'],
+    '/interaction.js': ['interaction.js', 'text/javascript'],
+    '/report.js': ['../report.js', 'text/javascript'],
+    '/language.js': ['language.js', 'text/javascript'],
     '/mentions.css': ['mentions.css', 'text/css'],
     '/locale.js': ['../desktop/locale.js', 'text/javascript'],
     '/fonts/dm-sans.woff2': ['fonts/dm-sans.woff2', 'font/woff2'],
@@ -22,12 +35,14 @@ const assets = new Map(
 
 export async function serve(room, { archive = false } = {}) {
   const token = randomBytes(32).toString('base64url')
-  const streams = new Set()
+  const streams = new Map()
   const broadcast = (event) => {
-    const line = JSON.stringify({ event }) + '\n'
-    for (const res of streams) {
-      if (res.writableLength > 1_000_000) res.destroy()
-      else res.write(line)
+    let full, compact
+    for (const [res, { view, initial }] of streams) {
+      if (res.writableLength - initial > 1_000_000) res.destroy()
+      else if (view === 'board')
+        res.write((compact ??= JSON.stringify({ event: boardEvent(event, view) }) + '\n'))
+      else res.write((full ??= JSON.stringify({ event }) + '\n'))
     }
   }
   room.on?.('change', broadcast)
@@ -56,31 +71,59 @@ export async function serve(room, { archive = false } = {}) {
       }
       if (req.headers.authorization !== 'Bearer ' + token)
         return fail(401, 'Open the full board link from /pod board')
-      const snapshot = () => ({ ...room.state, archive, adapters: Object.keys(room.config?.adapters ?? {}) })
-      if (req.method === 'GET' && req.url === '/api/state') {
+      if (req.method === 'GET' && req.url === '/api/run') {
         res.writeHead(200, { 'Content-Type': 'application/json' })
-        res.end(JSON.stringify(snapshot()))
+        res.end(JSON.stringify({ id: room.state.run.id, status: room.state.run.status }))
         return
       }
-      if (req.method === 'GET' && req.url === '/api/live') {
+      if (req.method === 'GET' && req.url === '/api/state') {
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify(boardSnapshot(room, archive)))
+        return
+      }
+      if (req.method === 'GET' && (req.url === '/api/live' || req.url === '/api/live?view=board')) {
+        const view = req.url === '/api/live' ? undefined : 'board'
         res.writeHead(200, { 'Content-Type': 'application/x-ndjson' })
-        res.write(JSON.stringify({ snapshot: snapshot() }) + '\n')
+        const first = JSON.stringify({ snapshot: boardSnapshot(room, archive, view) }) + '\n'
         if (archive) {
-          res.end()
+          res.end(first)
           return
         }
-        streams.add(res)
+        // The initial snapshot can exceed the slow-client threshold on its
+        // own. Limit only the delta backlog while that first write drains.
+        const stream = { view, initial: 0 }
+        res.write(first, () => {
+          stream.initial = 0
+        })
+        stream.initial = res.writableLength
+        streams.set(res, stream)
         res.on('close', () => streams.delete(res))
         return
       }
-      if (req.method === 'POST' && req.url === '/api/control' && !archive) {
+      if (
+        req.method === 'POST' &&
+        (req.url === '/api/traces' ||
+          (!archive && ['/api/control', '/api/approval', '/api/runtimes'].includes(req.url)))
+      ) {
         let body = ''
         req.setEncoding('utf8')
         for await (const chunk of req) {
           body += chunk
-          if (body.length > 100_000) return fail(413, 'Message too large')
+          if (body.length > controlBodyLimit) return fail(413, 'Message too large')
         }
-        applyCommand(room, JSON.parse(body))
+        const payload = JSON.parse(body)
+        if (req.url !== '/api/control') {
+          const page =
+            req.url === '/api/approval'
+              ? room.approvalPage(payload)
+              : req.url === '/api/runtimes'
+                ? await memberRuntimes(room, payload.memberId)
+                : tracePage(room, payload)
+          res.writeHead(200, { 'Content-Type': 'application/json' })
+          res.end(JSON.stringify(page))
+          return
+        }
+        applyCommand(room, payload)
         res.writeHead(204)
         res.end()
         return
@@ -97,12 +140,16 @@ export async function serve(room, { archive = false } = {}) {
       server.listen(0, '127.0.0.1', resolve)
     })
     const url = `http://127.0.0.1:${server.address().port}/#${token}`
-    if (!archive) writeFileSync(join(room.directory, 'board.url'), url, { mode: 0o600 })
+    if (!archive) {
+      const address = join(room.directory, 'board.url')
+      writeFileSync(address + '.tmp', url, { mode: 0o600 })
+      renameSync(address + '.tmp', address)
+    }
     return {
       url,
       close() {
         room.off?.('change', broadcast)
-        for (const res of streams) res.end()
+        for (const res of streams.keys()) res.end()
         server.closeAllConnections()
         server.close()
       },

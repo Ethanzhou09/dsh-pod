@@ -12,7 +12,11 @@ test('the shipped renderer registers a keyed Harness component and opens one tab
   let listener, definition, plugin
   const load = (descriptor) => {
     const element = (type, props) => ({ type, props })
-    plugin = descriptor.factory((name) => name === 'react/jsx-runtime' ? { jsx: element, jsxs: element } : {})
+    plugin = descriptor.factory((name) => {
+      if (name === 'react/jsx-runtime') return { jsx: element, jsxs: element }
+      if (name === 'react') return { memo: (component) => component }
+      return {}
+    })
   }
   runInNewContext(readFileSync(file, 'utf8'), {
     window: { __ModuleLoader__: { load } },
@@ -65,11 +69,14 @@ test('the shipped renderer registers a keyed Harness component and opens one tab
   const result = { kind: 'success', text: 'DSH Pod · War room · ' + id }
   const [, render] = slots.find(([slot]) => slot.name === 'conversation.chat.commandview')
   let opened
-  const commandRow = (marker, args, runId) => render({
-    node: { args, outcome: { kind: 'success', text: 'DSH Pod · ' + marker + ' · ' + runId } },
-    openBoard: (id) => { opened = id },
-    t: (key) => key,
-  })
+  const commandRow = (marker, args, runId) =>
+    render({
+      node: { args, outcome: { kind: 'success', text: 'DSH Pod · ' + marker + ' · ' + runId } },
+      openBoard: (id) => {
+        opened = id
+      },
+      t: (key) => key,
+    })
   const old = commandRow('War room', '分析旧项目', id)
   assert.equal(old.type, 'details')
   assert.ok(!old.props.open)
@@ -80,8 +87,21 @@ test('the shipped renderer registers a keyed Harness component and opens one tab
   assert.equal(current.props.children.at(-1).props.children, '分析当前项目')
   current.props.onClick()
   assert.equal(opened, currentId)
+  const launched = []
+  const off = slots[0][0].inject('one').onLaunch((id) => launched.push(id))
+  const launch = { ...result, text: 'DSH Pod · Mission · ' + currentId }
+  listener('one', 'pod', launch)
+  listener('two', 'pod', launch)
+  off()
+  listener('one', 'pod', launch)
+  assert.deepEqual(launched, [currentId])
+  assert.equal(calls.length, 0)
   listener('one', 'pod', result)
   listener('two', 'pod', result)
+  listener('two', 'pod', { ...result, text: 'DSH Pod · History · ' + id })
+  assert.equal(calls.at(-1)[2].params.view, 'missions')
+  listener('two', 'pod', { ...result, text: 'DSH Pod · History' })
+  assert.equal(calls.at(-1)[2].params.view, 'missions')
   listener('two', 'else', result)
   listener('two', 'pod', { ...result, kind: 'error' })
   listener('two', 'pod', { ...result, text: 'Status\n' + result.text })
@@ -90,6 +110,8 @@ test('the shipped renderer registers a keyed Harness component and opens one tab
     [
       ['one', 'dsh-pod', id],
       ['two', 'dsh-pod', id],
+      ['two', 'dsh-pod', id],
+      ['two', 'dsh-pod', undefined],
     ],
   )
 })

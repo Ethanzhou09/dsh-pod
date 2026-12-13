@@ -17,5 +17,11 @@ jobs:
       - run: npm ci
       - run: npm run build && git diff --exit-code -- dist/client.js
       - run: npm test
+      - name: Test the packaged renderer and standalone board in Chrome
+        if: matrix.node == 24
+        run: |
+          npm ci --prefix test/browser
+          npm run test:browser
       - run: npm run bench -- --check
+      - run: npm run bench:board -- --check
       - run: npm pack --dry-run

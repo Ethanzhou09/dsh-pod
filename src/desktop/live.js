@@ -16,6 +16,9 @@ export function applyBatch(previous, { snapshot, events }) {
       case 'post':
         if (next.posts === previous.posts) next.posts = [...previous.posts]
         break
+      case 'trace-count':
+        if (next.traceCounts === previous.traceCounts) next.traceCounts = { ...previous.traceCounts }
+        break
       case 'member':
       case 'trace':
       case 'request': {
